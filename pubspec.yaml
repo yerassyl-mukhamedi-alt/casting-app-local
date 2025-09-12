@@ -1,0 +1,55 @@
+name: tween_s_application
+description: A new Flutter project.
+version: 1.0.0+1
+environment: 
+  sdk: ^3.6.0
+dependencies: 
+  flutter: 
+    sdk: flutter
+  flutter_localizations: 
+    sdk: flutter
+  cached_network_image: ^3.3.0
+  flutter_svg: ^2.0.9
+  shared_preferences: ^2.5.3
+  connectivity_plus: ^6.1.4
+  get: ^4.7.2
+  file_picker: any
+  permission_handler: ^11.3.1
+  web: any
+  http: ^1.2.0
+  get_storage: ^2.1.1
+  image_picker: ^1.0.7
+  intl: ^0.20.2
+dev_dependencies: 
+  flutter_test: 
+    sdk: flutter
+flutter: 
+  uses-material-design: true
+  assets: 
+    - assets/
+    - assets/images/
+  fonts: 
+    - family: Montserrat Alternates
+      fonts: 
+        - asset: assets/fonts/MontserratAlternatesSemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/MontserratAlternatesBold.ttf
+          weight: 700
+        - asset: assets/fonts/MontserratAlternatesMedium.ttf
+          weight: 500
+        - asset: assets/fonts/MontserratAlternatesRegular.ttf
+          weight: 400
+    - family: Montserrat
+      fonts: 
+        - asset: assets/fonts/MontserratRegular.ttf
+          weight: 400
+        - asset: assets/fonts/MontserratBold.ttf
+          weight: 700
+        - asset: assets/fonts/MontserratMedium.ttf
+          weight: 500
+        - asset: assets/fonts/MontserratSemiBold.ttf
+          weight: 600
+    - family: Inter
+      fonts: 
+        - asset: assets/fonts/InterBold.ttf
+          weight: 700
