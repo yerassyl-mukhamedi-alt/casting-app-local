@@ -20,6 +20,8 @@ class ServiceDetailScreen extends StatelessWidget {
           image: DecorationImage(
             image: AssetImage(ImageConstant.imgGroupGray90007891x391),
             fit: BoxFit.cover,
+          
+            opacity: 0.3,
           ),
         ),
         child: Obx(() {
@@ -284,8 +286,12 @@ class ServiceDetailScreen extends StatelessWidget {
                           ),
                         ),
                         
+                        SizedBox(height: 16.h), // Add spacing between description and extra info
+                        
                         // Dynamic Attributes Card
                         _buildDynamicAttributesCard(),
+                        
+                        SizedBox(height: 16.h), // Add spacing between extra info and user info
                         
                         // User Info Card
                         Container(

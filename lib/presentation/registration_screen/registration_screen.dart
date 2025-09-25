@@ -24,6 +24,8 @@ class RegistrationScreen extends StatelessWidget {
           image: DecorationImage(
             image: AssetImage(ImageConstant.imgGroupGray90007891x391),
             fit: BoxFit.cover,
+          
+            opacity: 0.3,
           ),
         ),
         child: Column(
@@ -128,6 +130,8 @@ class RegistrationScreen extends StatelessWidget {
             _buildTermsCheckbox(),
             SizedBox(height: 32.h),
             _buildRegistrationButton(),
+            SizedBox(height: 16.h),
+            _buildGoogleSignInButton(),
             SizedBox(height: 24.h),
             _buildLoginLink(),
           ],
@@ -208,6 +212,43 @@ class RegistrationScreen extends StatelessWidget {
               ),
             ),
           )),
+    );
+  }
+
+  Widget _buildGoogleSignInButton() {
+    return Center(
+      child: GestureDetector(
+        onTap: () => controller.handleGoogleSignIn(),
+        child: Container(
+          width: 263.h,
+          height: 48.h,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(24.h),
+            border: Border.all(
+              color: Colors.grey.shade300,
+              width: 1,
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Image.asset(
+                'assets/images/google_logo.png',
+                height: 24.h,
+                width: 24.h,
+              ),
+              SizedBox(width: 12.h),
+              Text(
+                'Войти через Google',
+                style: TextStyleHelper.instance.body14Bold2.copyWith(
+                  color: Colors.black87,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

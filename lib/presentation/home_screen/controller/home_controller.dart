@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../core/app_export.dart';
@@ -11,8 +12,16 @@ import '../models/category_model.dart';
 import '../models/offer_model.dart';
 import '../models/banner_model.dart';
 
+// Simple city model
+class CityModel {
+  final String id;
+  final String name;
+  
+  CityModel({required this.id, required this.name});
+}
+
 class HomeController extends GetxController {
-  late TextEditingController searchController;
+  TextEditingController? searchController;
   final ApiClient _apiClient = ApiClient();
 
   RxList<CategoryModel> categories = <CategoryModel>[].obs;
@@ -31,6 +40,23 @@ class HomeController extends GetxController {
   RxString apiResponse = ''.obs;
   RxBool isTestLoading = false.obs;
   RxBool isLoadingAdvices = false.obs;
+  
+  // Search functionality
+  RxList<dynamic> searchResults = <dynamic>[].obs;
+  RxBool isSearching = false.obs;
+  RxBool showSearchDropdown = false.obs;
+  Timer? _searchDebounce;
+  
+  // Location functionality
+  RxList<dynamic> locations = <dynamic>[].obs;
+  RxString selectedLocation = 'Toshkent sh.'.obs;
+  RxString selectedLocationId = ''.obs; // Store the city ID
+  RxBool isLoadingLocations = false.obs;
+  RxBool showLocationDropdown = false.obs;
+  
+  // City dropdown functionality
+  RxList<CityModel> cities = <CityModel>[].obs;
+  Rx<CityModel?> selectedCity = Rx<CityModel?>(null);
   RxString advicesError = ''.obs;
   RxBool isLoadingBanners = false.obs;
   RxString bannersError = ''.obs;
@@ -39,50 +65,31 @@ class HomeController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    
-    // Check authentication before initializing
-    if (!AuthGuard.checkAuthAndRedirect()) {
-      return; // Don't initialize if not authenticated
-    }
-    
+
+    // Removed auth check - it's handled by route guards
+    // This was causing navigation loops after Google sign-in
+
+    // Always initialize a new searchController in onInit
     searchController = TextEditingController();
     _initializeData();
   }
 
   @override
   void onClose() {
-    searchController.dispose();
+    // Properly dispose the searchController
+    searchController?.dispose();
+    searchController = null;
+    _searchDebounce?.cancel();
     super.onClose();
   }
 
   void _initializeData() {
-    // Initialize categories with Uzbek names
-    categories.value = [
-      CategoryModel(
-          id: '3d0cd6c5-bd47-47b9-a77a-43f124afed5a'.obs,  // Real category ID for testing
-          title: 'Kasting'.obs,
-          imagePath: ImageConstant.imgCastings.obs),
-      CategoryModel(
-          id: 'specialists'.obs,
-          title: 'Mutaxassislar'.obs,
-          imagePath: ImageConstant.imgImagePlaceholderNew.obs),
-      CategoryModel(
-          id: 'props'.obs,
-          title: 'Rekvizitlar'.obs,
-          imagePath: ImageConstant.imgImagePlaceholderNew1.obs),
-      CategoryModel(
-          id: 'equipment'.obs,
-          title: 'Texnika\nijara'.obs,
-          imagePath: ImageConstant.imgImagePlaceholderNew2.obs),
-      CategoryModel(
-          id: 'locations'.obs,
-          title: 'Lokatsiyalar'.obs,
-          imagePath: ImageConstant.imgImagePlaceholderNew3.obs),
-      CategoryModel(
-          id: 'animals'.obs,
-          title: 'Hayvonlar'.obs,
-          imagePath: ImageConstant.imgImagePlaceholderNew4.obs),
-    ];
+    // Fetch cities for dropdown
+    _fetchCities();
+    
+    // REMOVED: Don't initialize with hardcoded categories
+    // Let _fetchCategories() load them from API with proper translations
+    // categories.value = [];
 
     // Fetch user favorites first
     _fetchUserFavorites();
@@ -112,9 +119,26 @@ class HomeController extends GetxController {
       print('🔍 [HomeController] Current userId: ${userId ?? 'Missing'}');
       
       // Fetch promoted services for the current offers section
+      // Include cityId if a location is selected
+      final Map<String, dynamic> params = {
+        'page': 1,
+        'limit': 10,
+      };
+      
+      print('🏙️ [Services] Fetching with cityId: "${selectedLocationId.value}" (${selectedLocationId.value.isEmpty ? "EMPTY - will fetch ALL" : "filtering by city"})');
+      print('🏙️ [Services] City name: "${selectedLocation.value}"');
+      
+      // TEMPORARILY DISABLED: Don't filter by city on home screen to show all services
+      // Only filter when navigating through categories
+      // if (selectedLocationId.value.isNotEmpty) {
+      //   params['cityId'] = selectedLocationId.value;
+      // }
+      
       final result = await _apiClient.getPromotions(
-        page: 1,
-        limit: 10,
+        page: params['page'],
+        limit: params['limit'],
+        cityId: null, // Always fetch all services on home screen
+        // cityId: selectedLocationId.value.isNotEmpty ? selectedLocationId.value : null,
       );
       print('📊 [HomeController] Promotions API Response: $result');
       print('🔍 [HomeController] Success check: ${result['success']}');
@@ -273,7 +297,119 @@ class HomeController extends GetxController {
 
   void onSearchChanged(String query) {
     searchQuery.value = query;
-    // Implement search logic here
+    
+    // Cancel previous debounce timer
+    _searchDebounce?.cancel();
+    
+    if (query.isEmpty) {
+      searchResults.clear();
+      showSearchDropdown.value = false;
+      return;
+    }
+    
+    // Show dropdown and searching state
+    showSearchDropdown.value = true;
+    isSearching.value = true;
+    
+    // Debounce search to avoid too many API calls
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      _performSearch(query);
+    });
+  }
+  
+  Future<void> _performSearch(String query) async {
+    try {
+      isSearching.value = true;
+      
+      // Search through services with cityId filter if selected
+      final response = await _apiClient.getServices(
+        search: query,
+        limit: 10,
+        cityId: selectedLocationId.value.isNotEmpty ? selectedLocationId.value : null,
+      );
+      
+      if (response['success'] == true) {
+        final data = response['data'];
+        List<dynamic> services = [];
+        
+        if (data is Map && data['services'] != null) {
+          services = data['services'];
+        }
+        
+        searchResults.value = services.map((service) {
+          // Handle image URL - could be string or array
+          String? imageUrl;
+          if (service['images'] != null) {
+            if (service['images'] is List && (service['images'] as List).isNotEmpty) {
+              imageUrl = service['images'][0];
+            } else if (service['images'] is String) {
+              imageUrl = service['images'];
+            }
+          }
+          
+          // Add base URL if image is relative path
+          if (imageUrl != null && !imageUrl.startsWith('http')) {
+            imageUrl = 'http://94.131.82.54:15030/$imageUrl';
+          }
+          
+          return {
+            'id': service['id'],
+            'title': service['title'] ?? 'Unknown Service',
+            'price': service['price'],
+            'type': 'service',
+            'category': service['category']?['name'] ?? '',
+            'image': imageUrl,
+          };
+        }).toList();
+        
+        // Also search through categories if query matches
+        final matchingCategories = categories.where((category) {
+          final title = category.title?.value.toLowerCase() ?? '';
+          return title.contains(query.toLowerCase());
+        }).map((category) {
+          return {
+            'id': category.id?.value,
+            'title': category.title?.value,
+            'type': 'category',
+            'image': category.imagePath?.value,
+          };
+        }).toList();
+        
+        // Combine results
+        searchResults.value = [...matchingCategories, ...searchResults];
+      }
+    } catch (e) {
+      print('Error performing search: $e');
+      searchResults.clear();
+    } finally {
+      isSearching.value = false;
+    }
+  }
+  
+  void onSearchResultTap(Map<String, dynamic> result) {
+    // Clear search
+    searchController?.clear();
+    searchQuery.value = '';
+    showSearchDropdown.value = false;
+    searchResults.clear();
+    
+    // Navigate based on type
+    if (result['type'] == 'service') {
+      Get.toNamed(AppRoutes.serviceDetailScreen, arguments: {
+        'serviceId': result['id'],
+      });
+    } else if (result['type'] == 'category') {
+      onCategoryTap(categories.firstWhere(
+        (cat) => cat.id?.value == result['id'],
+      ));
+    }
+  }
+  
+  void clearSearch() {
+    searchController?.clear();
+    searchQuery.value = '';
+    showSearchDropdown.value = false;
+    searchResults.clear();
   }
 
   Future<void> _fetchCategories() async {
@@ -320,18 +456,46 @@ class HomeController extends GetxController {
   
   // Helper to get translated name
   String _getCategoryName(Map<String, dynamic> category) {
-    // First try to get from CategoryTranslation array
+    // Debug: log the category structure
+    print('🔍 [Category] Raw category data: $category');
+    
+    // Try multiple possible translation structures
+    
+    // 1. Try CategoryTranslation array (old structure)
     if (category['CategoryTranslation'] != null &&
         category['CategoryTranslation'] is List &&
         category['CategoryTranslation'].isNotEmpty) {
       final translation = category['CategoryTranslation'][0];
       if (translation['name'] != null) {
+        print('✅ [Category] Found name in CategoryTranslation: ${translation['name']}');
         return translation['name'];
       }
     }
     
-    // Fallback to direct name field
+    // 2. Try translations object with language codes
+    if (category['translations'] != null && category['translations'] is Map) {
+      final translations = category['translations'] as Map;
+      // Try Uzbek first
+      if (translations['uz'] != null) {
+        print('✅ [Category] Found Uzbek translation: ${translations['uz']}');
+        return translations['uz'];
+      }
+      // Fallback to Russian
+      if (translations['ru'] != null) {
+        print('✅ [Category] Found Russian translation: ${translations['ru']}');
+        return translations['ru'];
+      }
+    }
+    
+    // 3. Try nameUz field directly
+    if (category['nameUz'] != null) {
+      print('✅ [Category] Found nameUz field: ${category['nameUz']}');
+      return category['nameUz'];
+    }
+    
+    // 4. Fallback to direct name field
     if (category['name'] != null) {
+      print('⚠️ [Category] Using fallback name field: ${category['name']}');
       return category['name'];
     }
     
@@ -353,12 +517,15 @@ class HomeController extends GetxController {
 
   void onCategoryTap(CategoryModel category) {
     // Handle category selection
-    print('Category tapped: ${category.title!.value}');
+    print('🔵 [Navigation] Category tapped: ${category.title!.value}');
+    print('🔵 [Navigation] Selected city: ${selectedCity.value?.name} (ID: ${selectedCity.value?.id})');
     
-    // Navigate to category detail screen with category info
+    // Navigate to category detail screen with city filtering
     Get.toNamed(AppRoutes.categoryDetailScreen, arguments: {
       'categoryId': category.id!.value,
       'categoryName': category.title!.value,
+      'cityId': selectedCity.value?.id,
+      'cityName': selectedCity.value?.name,
     });
   }
 
@@ -670,16 +837,288 @@ class HomeController extends GetxController {
     'Хореография',
   ];
   
-  final List<String> locations = [
-    'Алматы',
-    'Астана',
-    'Шымкент',
-    'Караганда',
-    'Актобе',
-    'Тараз',
-    'Павлодар',
-    'Усть-Каменогорск',
-  ];
+  Future<void> _fetchLocations() async {
+    try {
+      isLoadingLocations.value = true;
+      
+      // Fetch only Uzbekistan regions
+      final response = await _apiClient.getRegions(country: 'UZ');
+      
+      print('📍 [Locations] API Response success: ${response['success']}');
+      print('📍 [Locations] API Response has data: ${response['data'] != null}');
+      
+      if (response['success'] == true && response['data'] != null) {
+        final data = response['data'];
+        print('📍 [Locations] Raw data type: ${data.runtimeType}');
+        
+        List<Map<String, dynamic>> allCities = [];
+        
+        if (data is List) {
+          print('📍 [Locations] Processing ${data.length} regions');
+          
+          // Extract cities from each region
+          for (var region in data) {
+            if (region['cities'] != null && region['cities'] is List) {
+              print('📍 [Locations] Region has ${region['cities'].length} cities');
+              
+              for (var city in region['cities']) {
+                // Get city name from translations
+                String cityName = 'Unknown';
+                if (city['translations'] != null && city['translations'] is List && 
+                    (city['translations'] as List).isNotEmpty) {
+                  cityName = city['translations'][0]['name'] ?? 'Unknown';
+                }
+                
+                allCities.add({
+                  'id': city['id'],
+                  'name': cityName,
+                  'translations': city['translations'], // Keep translations for backward compatibility
+                });
+              }
+            }
+          }
+          
+          // Sort cities to put Tashkent and Samarkand at the top
+          allCities.sort((a, b) {
+            // Priority cities
+            if (a['name'].contains('Ташкент')) return -1;
+            if (b['name'].contains('Ташкент')) return 1;
+            if (a['name'].contains('Самарканд')) return -1;
+            if (b['name'].contains('Самарканд')) return 1;
+            // Rest alphabetically
+            return a['name'].compareTo(b['name']);
+          });
+          
+          locations.value = allCities;
+          print('📍 [Locations] Loaded ${allCities.length} cities');
+          
+          // Debug: Print first few cities to check their IDs
+          if (allCities.length > 0) {
+            print('📍 [Locations] First city: ${allCities[0]}');
+            if (allCities.length > 1) {
+              print('📍 [Locations] Second city: ${allCities[1]}');
+            }
+          }
+          
+          // Check the structure of the first item
+          if (data.isNotEmpty) {
+            print('📍 [Locations] First location structure: ${data[0]}');
+            print('📍 [Locations] First location keys: ${data[0].keys.toList()}');
+            
+            // Check if 'name' field exists or if it's in translations
+            final firstLocation = data[0];
+            String? locationName;
+            
+            // Try to get name from translations first (for current language)
+            if (firstLocation['translations'] != null) {
+              final lang = _apiClient.currentLanguage; // Get current language from ApiClient
+              locationName = firstLocation['translations'][lang] ?? 
+                             firstLocation['translations']['ru'] ?? 
+                             firstLocation['name'];
+            } else {
+              locationName = firstLocation['name'];
+            }
+            
+            print('📍 [Locations] First location name: $locationName');
+          }
+          
+          // Set default to Tashkent if available from the extracted cities
+          Map<String, dynamic>? tashkent;
+          try {
+            tashkent = allCities.firstWhere(
+              (city) {
+                final name = city['name']?.toString() ?? '';
+                return name.contains('Ташкент');
+              },
+            );
+          } catch (e) {
+            // If Tashkent not found, use first city if available
+            if (allCities.isNotEmpty) {
+              tashkent = allCities[0];
+            }
+          }
+          
+          if (tashkent != null) {
+            selectedLocation.value = tashkent['name'] ?? 'Toshkent sh.';
+            selectedLocationId.value = tashkent['id']?.toString() ?? '';
+            print('📍 [Locations] Default city set to: ${selectedLocation.value} (ID: ${selectedLocationId.value})');
+          }
+        } else {
+          print('⚠️ [Locations] Data is not a List, it is: ${data.runtimeType}');
+          print('⚠️ [Locations] Data content: $data');
+        }
+      } else {
+        print('⚠️ [Locations] API call failed or no data');
+        print('⚠️ [Locations] Error: ${response['error']}');
+      }
+    } catch (e) {
+      print('❌ [Locations] Error fetching locations: $e');
+      print('❌ [Locations] Stack trace: ${StackTrace.current}');
+      // Don't use fake IDs - leave empty if API fails
+      locations.value = [];
+      selectedLocation.value = 'Select city';
+      selectedLocationId.value = '';
+    } finally {
+      isLoadingLocations.value = false;
+    }
+  }
+  
+  void toggleLocationDropdown() {
+    showLocationDropdown.value = !showLocationDropdown.value;
+    print('🔄 [Dropdown] Toggled: ${showLocationDropdown.value}');
+    print('🔄 [Dropdown] Cities count: ${cities.length}');
+    if (cities.isEmpty && !isLoadingLocations.value) {
+      print('🔄 [Dropdown] No cities loaded, fetching...');
+      _fetchCities();
+    }
+  }
+  
+  void selectLocation(dynamic location) {
+    // Use the name field that we set when parsing cities
+    selectedLocation.value = location['name'] ?? 'Toshkent sh.';
+    selectedLocationId.value = location['id']?.toString() ?? '';
+    showLocationDropdown.value = false;
+    
+    // Update selectedCity for the new dropdown
+    if (location is Map) {
+      selectedCity.value = CityModel(
+        id: location['id']?.toString() ?? '',
+        name: location['name'] ?? 'Unknown',
+      );
+    }
+    
+    // Don't refresh services on home screen - only use city filter in category navigation
+    print('📍 [Location] Selected: ${selectedLocation.value} (ID: ${selectedLocationId.value})');
+    // _fetchServices(); // DISABLED: Don't refresh on city change
+  }
+  
+  Future<void> _fetchCities() async {
+    try {
+      print('🔄 [Cities] Fetching Uzbekistan regions...');
+      isLoadingLocations.value = true;
+      
+      // Fetch regions with country=UZ filter
+      final result = await _apiClient.getRegions(country: 'UZ');
+      print('🔄 [Cities] API response: ${result['success']}');
+      
+      if (result['success'] == true && result['data'] != null) {
+        // The API returns data directly, not nested
+        final dynamic responseData = result['data'];
+        List<dynamic> regionsData = [];
+        
+        // Check if it's nested or direct
+        if (responseData is Map && responseData['data'] != null) {
+          regionsData = responseData['data'] as List;
+        } else if (responseData is List) {
+          regionsData = responseData;
+        }
+        
+        if (regionsData.isNotEmpty) {
+          print('🔄 [Cities] Found ${regionsData.length} regions');
+          
+          // Convert regions to CityModel list (treating regions as cities for simplicity)
+          cities.value = regionsData.map((region) {
+            // Get the name in the current language (uz preferred, then ru, then en)
+            String regionName = 'Unknown';
+            
+            if (region['translations'] != null && region['translations'] is List) {
+              final translations = region['translations'] as List;
+              
+              // Try to find Uzbek translation first
+              final uzTranslation = translations.firstWhere(
+                (t) => t['language'] == 'uz',
+                orElse: () => null,
+              );
+              
+              if (uzTranslation != null) {
+                regionName = uzTranslation['name'] ?? 'Unknown';
+              } else {
+                // Fallback to Russian
+                final ruTranslation = translations.firstWhere(
+                  (t) => t['language'] == 'ru',
+                  orElse: () => null,
+                );
+                
+                if (ruTranslation != null) {
+                  regionName = ruTranslation['name'] ?? 'Unknown';
+                } else if (translations.isNotEmpty) {
+                  // Fallback to first available translation
+                  regionName = translations[0]['name'] ?? 'Unknown';
+                }
+              }
+            }
+            
+            return CityModel(
+              id: region['id']?.toString() ?? '',
+              name: regionName,
+            );
+          }).toList();
+          
+          print('✅ [Cities] Loaded ${cities.length} regions as cities');
+          
+          // Sort cities - Tashkent/Toshkent first, then Samarkand
+          cities.sort((a, b) {
+            final aName = a.name.toLowerCase();
+            final bName = b.name.toLowerCase();
+            
+            if (aName.contains('tashkent') || aName.contains('toshkent') || aName.contains('ташкент')) return -1;
+            if (bName.contains('tashkent') || bName.contains('toshkent') || bName.contains('ташкент')) return 1;
+            if (aName.contains('samarkand') || aName.contains('samarqand') || aName.contains('самарканд')) return -1;
+            if (bName.contains('samarkand') || bName.contains('samarqand') || bName.contains('самарканд')) return 1;
+            return a.name.compareTo(b.name);
+          });
+          
+          // Set default city to first (should be Tashkent after sorting)
+          if (cities.isNotEmpty) {
+            selectedCity.value = cities.first;
+            selectedLocation.value = cities.first.name;
+            selectedLocationId.value = cities.first.id;
+          }
+        } else {
+          print('⚠️ [Cities] Unexpected API response structure');
+          _loadFallbackCities();
+        }
+      } else {
+        print('❌ [Cities] API request failed');
+        _loadFallbackCities();
+      }
+    } catch (e) {
+      print('❌ [Cities] Error fetching cities: $e');
+      _loadFallbackCities();
+    } finally {
+      isLoadingLocations.value = false;
+    }
+  }
+  
+  
+  void _loadFallbackCities() {
+    print('🔄 [Cities] Loading fallback Uzbek cities');
+    // Using city names as IDs for better backend compatibility
+    cities.value = [
+      CityModel(id: 'Toshkent', name: 'Toshkent'),
+      CityModel(id: 'Samarqand', name: 'Samarqand'),
+      CityModel(id: 'Buxoro', name: 'Buxoro'),
+      CityModel(id: 'Xiva', name: 'Xiva'),
+      CityModel(id: 'Andijon', name: 'Andijon'),
+      CityModel(id: 'Namangan', name: 'Namangan'),
+      CityModel(id: 'Farg\'ona', name: 'Farg\'ona'),
+      CityModel(id: 'Qarshi', name: 'Qarshi'),
+      CityModel(id: 'Guliston', name: 'Guliston'),
+      CityModel(id: 'Termiz', name: 'Termiz'),
+      CityModel(id: 'Navoiy', name: 'Navoiy'),
+      CityModel(id: 'Jizzax', name: 'Jizzax'),
+      CityModel(id: 'Nukus', name: 'Nukus'),
+      CityModel(id: 'Urganch', name: 'Urganch'),
+      CityModel(id: 'Qo\'qon', name: 'Qo\'qon'),
+    ];
+    
+    // Set default
+    if (cities.isNotEmpty) {
+      selectedCity.value = cities.first;
+      selectedLocation.value = cities.first.name;
+      selectedLocationId.value = cities.first.id;
+    }
+  }
   
   final List<String> serviceImages = [
     ImageConstant.imgImagePlaceholder,

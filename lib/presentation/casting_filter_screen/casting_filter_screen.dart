@@ -22,7 +22,9 @@ class CastingFilterScreen extends GetWidget<CastingFilterController> {
                 image: DecorationImage(
                   image: AssetImage(ImageConstant.imgGroupGray90007891x391),
                   fit: BoxFit.cover,
-                ),
+                
+            opacity: 0.3,
+          ),
               ),
             ),
           ),

@@ -35,6 +35,12 @@ class EquipmentRegistrationController extends GetxController {
   RxList<PlatformFile> selectedFiles = <PlatformFile>[].obs;
   RxBool isLoading = false.obs;
 
+  // City dropdown variables
+  Rx<String> selectedCityId = ''.obs;
+  Rx<String> selectedCityName = ''.obs;
+  RxList<Map<String, dynamic>> cities = <Map<String, dynamic>>[].obs;
+  RxBool isLoadingCities = false.obs;
+
   // Model instance
   Rx<EquipmentRegistrationModel> equipmentModel =
       EquipmentRegistrationModel().obs;
@@ -60,6 +66,7 @@ class EquipmentRegistrationController extends GetxController {
     }
     
     equipmentModel.value = EquipmentRegistrationModel();
+    loadCities();
     if (categoryId.isNotEmpty) {
       fetchCategoryDetails();
     }
@@ -135,43 +142,72 @@ class EquipmentRegistrationController extends GetxController {
     return parts.last.trim();
   }
 
-  void autofillDebugData() {
-    final random = Random();
-    
-    // Random data arrays
-    final companyNames = ['ТехноВизион', 'КинематографСервис', 'ПроФильм Студия', 'МедиаТех', 'СтудияПлюс', 'КиноОборудование', 'ВизуалПродакшн'];
-    final cities = ['Ташкент', 'Самарканд', 'Бухара', 'Андижан', 'Наманган', 'Фергана', 'Нукус', 'Карши', 'Термез', 'Коканд'];
-    final equipmentNames = ['Sony FX6', 'Canon C70', 'RED Komodo', 'Arri Alexa Mini', 'Blackmagic URSA', 'Panasonic GH6', 'Sigma fp'];
-    final descriptions = ['Профессиональная камера для кино', 'Высококачественное освещение', 'Студийное оборудование премиум класса', 'Портативная система записи'];
-    final specs = ['4K 60fps, LOG recording', 'LED панель 5600K', 'Полнокадровая матрица', 'XLR входы, 32-bit float'];
-    
-    // Fill form fields
-    companyNameController.text = companyNames[random.nextInt(companyNames.length)];
-    phoneController.text = '+998${90 + random.nextInt(9)}${random.nextInt(9000000) + 1000000}';
-    emailController.text = '${companyNameController.text.toLowerCase().replaceAll(' ', '')}@example.com';
-    cityController.text = cities[random.nextInt(cities.length)];
-    instagramController.text = '@${companyNameController.text.toLowerCase().replaceAll(' ', '_')}';
-    tiktokController.text = '@${companyNameController.text.toLowerCase().replaceAll(' ', '_')}_tiktok';
-    
-    // Equipment info
-    equipmentNameController.text = equipmentNames[random.nextInt(equipmentNames.length)];
-    shortDescriptionController.text = descriptions[random.nextInt(descriptions.length)];
-    technicalSpecsController.text = specs[random.nextInt(specs.length)];
-    costPerShiftController.text = '${(random.nextInt(500) + 100) * 1000}';
-    
-    // Set random category
-    final randomCategory = categoryOptions[random.nextInt(categoryOptions.length)].value;
-    onCategoryChanged(randomCategory);
-    
-    Get.snackbar(
-      'Debug',
-      'Форма заполнена тестовыми данными',
-      snackPosition: SnackPosition.BOTTOM,
-      backgroundColor: Colors.orange[600],
-      colorText: Colors.white,
-      duration: Duration(seconds: 2),
-    );
+  Future<void> loadCities() async {
+    try {
+      isLoadingCities.value = true;
+      final result = await _apiClient.getRegions(country: 'UZ');
+      
+      if (result['success'] == true) {
+        final data = result['data'];
+        print('📍 [Cities] Raw data type: ${data.runtimeType}');
+        
+        List<Map<String, dynamic>> allCities = [];
+        
+        if (data is List) {
+          // Extract cities from each region
+          for (var region in data) {
+            if (region['cities'] != null && region['cities'] is List) {
+              for (var city in region['cities']) {
+                // Get city name from translations
+                String cityName = 'Unknown';
+                if (city['translations'] != null && city['translations'] is List && 
+                    (city['translations'] as List).isNotEmpty) {
+                  cityName = city['translations'][0]['name'] ?? 'Unknown';
+                }
+                
+                allCities.add({
+                  'id': city['id'],
+                  'name': cityName,
+                });
+              }
+            }
+          }
+          
+          // Sort cities to put Tashkent and Samarkand at the top
+          allCities.sort((a, b) {
+            // Priority cities
+            if (a['name'].contains('Ташкент')) return -1;
+            if (b['name'].contains('Ташкент')) return 1;
+            if (a['name'].contains('Самарканд')) return -1;
+            if (b['name'].contains('Самарканд')) return 1;
+            // Rest alphabetically
+            return a['name'].compareTo(b['name']);
+          });
+          
+          cities.value = allCities;
+          print('📍 [Cities] Loaded ${cities.length} cities from API');
+        } else {
+          print('⚠️ [Cities] Unexpected data format');
+          cities.value = [];
+        }
+      } else {
+        print('⚠️ [Cities] API returned error: ${result['error']}');
+        cities.value = [];
+      }
+    } catch (e) {
+      print('❌ [Cities] Error loading cities: $e');
+      cities.value = [];
+    } finally {
+      isLoadingCities.value = false;
+    }
   }
+
+  void selectCity(String cityId, String cityName) {
+    selectedCityId.value = cityId;
+    selectedCityName.value = cityName;
+    cityController.text = cityName;
+  }
+
 
   @override
   void onClose() {
@@ -355,6 +391,8 @@ class EquipmentRegistrationController extends GetxController {
             : "Аренда профессионального оборудования",
         "price": int.tryParse(costPerShiftController.text.replaceAll(RegExp(r'[^\d]'), '')) ?? 50000,
         "address": cityController.text.trim(),
+        // Temporarily disable cityId until backend supports regions as cities
+        // "cityId": selectedCityId.value.isNotEmpty ? selectedCityId.value : null,
         
         // Category IDs (required) - now dynamically selected
         "categoryId": categoryId.isNotEmpty ? categoryId : "e0bb2c8d-aca9-4f6f-b5f5-15c45f6e9c4f", // Equipment rental category
@@ -417,8 +455,8 @@ class EquipmentRegistrationController extends GetxController {
           duration: Duration(seconds: 3),
         );
         
-        // Navigate to main page after success
-        Get.offAllNamed(AppRoutes.mainPageScreen);
+        // Navigate to home screen after success
+        Get.offAllNamed(AppRoutes.homeScreen);
       } else {
         Get.snackbar(
           'Ошибка',

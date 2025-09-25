@@ -49,6 +49,12 @@ class AnimalRegistrationController extends GetxController {
   RxString selectedCategory = ''.obs;
   RxList<PlatformFile> selectedFiles = <PlatformFile>[].obs;
 
+  // City dropdown variables
+  Rx<String> selectedCityId = ''.obs;
+  Rx<String> selectedCityName = ''.obs;
+  RxList<Map<String, dynamic>> cities = <Map<String, dynamic>>[].obs;
+  RxBool isLoadingCities = false.obs;
+
   // Dropdown items
   List<CustomDropdownItem<String>> animalCategories = [
     CustomDropdownItem(value: 'dog', text: 'Собака'),
@@ -76,7 +82,8 @@ class AnimalRegistrationController extends GetxController {
       categoryName = 'Животные';
     }
     
-    // Always try to fetch category details
+    // Load cities and fetch category details
+    loadCities();
     fetchCategoryDetails();
   }
   
@@ -190,51 +197,72 @@ class AnimalRegistrationController extends GetxController {
     selectedServiceGroupId.value = serviceGroupId;
   }
 
-  void autofillDebugData() {
-    final random = Random();
-    
-    // Random data arrays
-    final companyNames = ['АнимальПро', 'ЗооСервис', 'ПетКомпани', 'ЖивотныеПлюс', 'КиноЖивотные', 'ПрофиПет', 'АнималСтарс'];
-    final cities = ['Ташкент', 'Самарканд', 'Бухара', 'Андижан', 'Наманган', 'Фергана', 'Нукус', 'Карши', 'Термез', 'Коканд'];
-    final animalTypes = ['собака', 'кошка', 'лошадь', 'попугай', 'кролик', 'хомяк', 'черепаха'];
-    final breeds = ['немецкая овчарка', 'лабрадор', 'персидская', 'сфинкс', 'арабская', 'шире', 'местная', 'смешанная'];
-    final ageGenders = ['самец, 3 года', 'самка, 2 года', 'самец, 5 лет', 'самка, 1 год', 'самец, 4 года'];
-    final sizeWeights = ['60 см, 25 кг', '40 см, 15 кг', '80 см, 35 кг', '30 см, 8 кг', '50 см, 20 кг'];
-    final colors = ['черный', 'белый', 'рыжий', 'серый', 'коричневый', 'пестрый'];
-    final experiences = ['опыт съемок в рекламе', 'участие в фильмах', 'опыт фотосессий', 'новичок, но обучаем', 'профессиональные съемки'];
-    final additionalInfos = ['дружелюбный, любит детей', 'спокойный характер', 'выполняет команды', 'любит внимание', 'хорошо обучен'];
-    
-    // Fill form fields
-    companyNameController.text = companyNames[random.nextInt(companyNames.length)];
-    phoneController.text = '+998${90 + random.nextInt(9)}${random.nextInt(9000000) + 1000000}';
-    emailController.text = '${companyNameController.text.toLowerCase().replaceAll(' ', '')}@example.com';
-    locationController.text = cities[random.nextInt(cities.length)];
-    instagramController.text = '@${companyNameController.text.toLowerCase().replaceAll(' ', '_')}';
-    tiktokController.text = '@${companyNameController.text.toLowerCase().replaceAll(' ', '_')}_tiktok';
-    
-    // Animal info
-    animalTypeController.text = animalTypes[random.nextInt(animalTypes.length)];
-    breedController.text = breeds[random.nextInt(breeds.length)];
-    ageGenderController.text = ageGenders[random.nextInt(ageGenders.length)];
-    sizeWeightController.text = sizeWeights[random.nextInt(sizeWeights.length)];
-    colorController.text = colors[random.nextInt(colors.length)];
-    filmingExperienceController.text = experiences[random.nextInt(experiences.length)];
-    additionalInfoController.text = additionalInfos[random.nextInt(additionalInfos.length)];
-    priceController.text = '${(random.nextInt(300) + 50) * 1000}';
-    
-    // Set random category
-    final randomCategory = animalCategories[random.nextInt(animalCategories.length)].value;
-    onCategoryChanged(randomCategory);
-    
-    Get.snackbar(
-      'Debug',
-      'Форма заполнена тестовыми данными',
-      snackPosition: SnackPosition.BOTTOM,
-      backgroundColor: Colors.orange[600],
-      colorText: Colors.white,
-      duration: Duration(seconds: 2),
-    );
+  Future<void> loadCities() async {
+    try {
+      isLoadingCities.value = true;
+      final result = await _apiClient.getRegions(country: 'UZ');
+      
+      if (result['success'] == true) {
+        final data = result['data'];
+        print('📍 [Cities] Raw data type: ${data.runtimeType}');
+        
+        List<Map<String, dynamic>> allCities = [];
+        
+        if (data is List) {
+          // Extract cities from each region
+          for (var region in data) {
+            if (region['cities'] != null && region['cities'] is List) {
+              for (var city in region['cities']) {
+                // Get city name from translations
+                String cityName = 'Unknown';
+                if (city['translations'] != null && city['translations'] is List && 
+                    (city['translations'] as List).isNotEmpty) {
+                  cityName = city['translations'][0]['name'] ?? 'Unknown';
+                }
+                
+                allCities.add({
+                  'id': city['id'],
+                  'name': cityName,
+                });
+              }
+            }
+          }
+          
+          // Sort cities to put Tashkent and Samarkand at the top
+          allCities.sort((a, b) {
+            // Priority cities
+            if (a['name'].contains('Ташкент')) return -1;
+            if (b['name'].contains('Ташкент')) return 1;
+            if (a['name'].contains('Самарканд')) return -1;
+            if (b['name'].contains('Самарканд')) return 1;
+            // Rest alphabetically
+            return a['name'].compareTo(b['name']);
+          });
+          
+          cities.value = allCities;
+          print('📍 [Cities] Loaded ${cities.length} cities from API');
+        } else {
+          print('⚠️ [Cities] Unexpected data format');
+          cities.value = [];
+        }
+      } else {
+        print('⚠️ [Cities] API returned error: ${result['error']}');
+        cities.value = [];
+      }
+    } catch (e) {
+      print('❌ [Cities] Error loading cities: $e');
+      cities.value = [];
+    } finally {
+      isLoadingCities.value = false;
+    }
   }
+
+  void selectCity(String cityId, String cityName) {
+    selectedCityId.value = cityId;
+    selectedCityName.value = cityName;
+    locationController.text = cityName;
+  }
+
 
   @override
   void onClose() {
@@ -391,6 +419,8 @@ class AnimalRegistrationController extends GetxController {
             : "Профессиональные животные для съемок",
         "price": int.tryParse(priceController.text.replaceAll(RegExp(r'[^\d]'), '')) ?? 25000,
         "address": locationController.text.trim(),
+        // Temporarily disable cityId until backend supports regions as cities
+        // "cityId": selectedCityId.value.isNotEmpty ? selectedCityId.value : null,
         
         // Category IDs (required) - now dynamically selected
         "categoryId": categoryId.isNotEmpty ? categoryId : "f7c8b2e4-3a6d-4e9f-b2c7-8d5e9a1b3c6f", // Animals category
@@ -457,8 +487,8 @@ class AnimalRegistrationController extends GetxController {
           duration: Duration(seconds: 3),
         );
         
-        // Navigate to main page after success
-        Get.offAllNamed(AppRoutes.mainPageScreen);
+        // Navigate to home screen after success
+        Get.offAllNamed(AppRoutes.homeScreen);
       } else {
         Get.snackbar(
           'Ошибка',

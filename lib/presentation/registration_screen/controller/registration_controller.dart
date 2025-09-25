@@ -3,6 +3,7 @@ import '../models/registration_model.dart';
 import '../../../core/app_export.dart';
 import '../../../data/apiClient/api_client.dart';
 import '../../../data/models/country_model.dart';
+import '../../../services/google_sign_in_service.dart';
 
 class RegistrationController extends GetxController {
   late TextEditingController contactController;
@@ -83,13 +84,13 @@ class RegistrationController extends GetxController {
       if (result['success']) {
         Get.snackbar(
           'Success',
-          'Registration successful!',
+          'Registration successful! Please login with your credentials.',
           backgroundColor: appTheme.colorFFF68D,
           colorText: appTheme.whiteCustom,
         );
 
-        // Navigate to OTP verification page
-        Get.toNamed('/otp_verification_screen', arguments: {'phone': phone});
+        // Navigate directly to login page (OTP verification disabled)
+        Get.offAllNamed(AppRoutes.loginScreen);
         
         _clearForm();
       } else {
@@ -151,6 +152,25 @@ class RegistrationController extends GetxController {
         return '996';
       default:
         return '7';
+    }
+  }
+
+  void handleGoogleSignIn() async {
+    print('🔄 [REGISTRATION] Starting Google Sign-In/Sign-Up...');
+    isRegistering.value = true;
+
+    try {
+      // The backend automatically handles both login and registration
+      // If user exists → logs them in
+      // If user doesn't exist → creates account and logs them in
+      await GoogleSignInService.signInWithGoogle(
+        Get.context!,
+        isSignUp: true, // Just for frontend context, backend handles both cases
+      );
+    } catch (e) {
+      print('❌ [REGISTRATION] Google Sign-In/Sign-Up Error: $e');
+    } finally {
+      isRegistering.value = false;
     }
   }
 }

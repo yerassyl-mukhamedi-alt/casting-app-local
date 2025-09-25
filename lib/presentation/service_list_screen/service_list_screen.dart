@@ -19,9 +19,11 @@ class ServiceListScreen extends StatelessWidget {
         width: double.infinity,
         height: double.infinity,
         decoration: BoxDecoration(
+          color: appTheme.blackCustom,
           image: DecorationImage(
             image: AssetImage(ImageConstant.imgGroupGray90007891x391),
             fit: BoxFit.cover,
+            opacity: 0.2,
           ),
         ),
         child: Column(
@@ -103,7 +105,113 @@ class ServiceListScreen extends StatelessWidget {
                   ),
                 )),
               ),
-            
+
+            // City Filter Dropdown
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16.h, vertical: 8.h),
+              child: Column(
+                children: [
+                  GestureDetector(
+                    onTap: () => controller.toggleCityDropdown(),
+                    child: Container(
+                      height: 40.h,
+                      padding: EdgeInsets.symmetric(horizontal: 16.h),
+                      decoration: BoxDecoration(
+                        color: appTheme.whiteCustom,
+                        borderRadius: BorderRadius.circular(8.h),
+                        border: Border.all(color: appTheme.colorFF8080),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Obx(() => Text(
+                            controller.selectedCity.value?.name ?? 'Все города',
+                            style: TextStyleHelper.instance.body13Regular.copyWith(
+                              color: appTheme.gray600,
+                            ),
+                          )),
+                          Icon(
+                            Icons.arrow_drop_down,
+                            color: appTheme.gray600,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Obx(() => controller.showCityDropdown.value
+                    ? Container(
+                        margin: EdgeInsets.only(top: 4.h),
+                        decoration: BoxDecoration(
+                          color: appTheme.whiteCustom,
+                          borderRadius: BorderRadius.circular(8.h),
+                          border: Border.all(color: appTheme.colorFF8080),
+                        ),
+                        constraints: BoxConstraints(maxHeight: 200.h),
+                        child: ListView(
+                          shrinkWrap: true,
+                          padding: EdgeInsets.zero,
+                          children: [
+                            // "All cities" option
+                            InkWell(
+                              onTap: () => controller.selectCity(null),
+                              child: Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 16.h,
+                                  vertical: 12.h,
+                                ),
+                                decoration: BoxDecoration(
+                                  border: Border(
+                                    bottom: BorderSide(
+                                      color: appTheme.gray300,
+                                      width: 0.5,
+                                    ),
+                                  ),
+                                ),
+                                child: Text(
+                                  'Все города',
+                                  style: TextStyleHelper.instance.body13Regular.copyWith(
+                                    color: controller.selectedCity.value == null
+                                      ? appTheme.colorFF8080
+                                      : appTheme.gray600,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            // City options
+                            ...controller.cities.map((city) => InkWell(
+                              onTap: () => controller.selectCity(city),
+                              child: Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 16.h,
+                                  vertical: 12.h,
+                                ),
+                                decoration: BoxDecoration(
+                                  border: Border(
+                                    bottom: BorderSide(
+                                      color: appTheme.gray300,
+                                      width: 0.5,
+                                    ),
+                                  ),
+                                ),
+                                child: Text(
+                                  city.name,
+                                  style: TextStyleHelper.instance.body13Regular.copyWith(
+                                    color: controller.selectedCity.value?.id == city.id
+                                      ? appTheme.colorFF8080
+                                      : appTheme.gray600,
+                                  ),
+                                ),
+                              ),
+                            )).toList(),
+                          ],
+                        ),
+                      )
+                    : SizedBox.shrink(),
+                  ),
+                ],
+              ),
+            ),
+
             // Search Bar
             Container(
               margin: EdgeInsets.only(left: 16.h, right: 16.h, top: 8.h, bottom: 16.h),

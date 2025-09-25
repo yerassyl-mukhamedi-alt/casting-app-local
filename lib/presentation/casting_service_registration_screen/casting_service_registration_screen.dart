@@ -29,6 +29,8 @@ class CastingServiceRegistrationScreen extends StatelessWidget {
           image: DecorationImage(
             image: AssetImage(ImageConstant.imgGroupGray90007891x391),
             fit: BoxFit.cover,
+          
+            opacity: 0.3,
           ),
         ),
         child: Column(
@@ -80,7 +82,7 @@ class CastingServiceRegistrationScreen extends StatelessWidget {
             children: [
               _buildBreadcrumb(),
               SizedBox(height: 20.h),
-              _buildDebugAutofillButton(),
+              _buildAutofillButton(),
               SizedBox(height: 16.h),
               _buildMainForm(),
               SizedBox(height: 100.h),
@@ -121,31 +123,20 @@ class CastingServiceRegistrationScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildDebugAutofillButton() {
-    return Center(
-      child: ElevatedButton(
-        onPressed: () => controller.autofillDebugData(),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.orange[600],
-          foregroundColor: Colors.white,
-          padding: EdgeInsets.symmetric(horizontal: 24.h, vertical: 12.h),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8.h),
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.auto_fix_high, size: 16.h),
-            SizedBox(width: 8.h),
-            Text(
-              'AUTOFILL DEBUG (DEV)',
-              style: TextStyleHelper.instance.body12Bold.copyWith(
-                color: Colors.white,
-              ),
-            ),
-          ],
-        ),
+  Widget _buildAutofillButton() {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.symmetric(horizontal: 0.h),
+      child: CustomButton(
+        variant: CustomButtonVariant.textOnly,
+        text: 'Автозаполнение (тест)',
+        backgroundColor: appTheme.colorFFF78D,
+        textColor: appTheme.blackCustom,
+        fontSize: 14.h,
+        fontWeight: FontWeight.w600,
+        height: 48.h,
+        borderRadius: 8.h,
+        onPressed: () => controller.autofillForm(),
       ),
     );
   }
@@ -310,12 +301,44 @@ class CastingServiceRegistrationScreen extends StatelessWidget {
           controller: controller.nationalityController,
         ),
         SizedBox(height: 12.h),
-        CustomInputField(
-          inputType: CustomInputType.text,
-          placeholder: 'Город/область',
-          height: 37.h,
-          controller: controller.locationController,
-        ),
+        Obx(() => controller.isLoadingCities.value
+            ? Container(
+                height: 37.h,
+                decoration: BoxDecoration(
+                  color: appTheme.gray800.withOpacity(0.3),
+                  borderRadius: BorderRadius.circular(8.h),
+                ),
+                child: Center(
+                  child: SizedBox(
+                    width: 20.h,
+                    height: 20.h,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white.withOpacity(0.5)),
+                    ),
+                  ),
+                ),
+              )
+            : CustomDropdown<String>(
+                items: controller.cities
+                    .map((city) => CustomDropdownItem(
+                          value: city['id'].toString(),
+                          text: city['name'].toString(),
+                        ))
+                    .toList(),
+                hint: 'Город/область',
+                height: 37.h,
+                selectedValue: controller.selectedCityId.value.isEmpty ? null : controller.selectedCityId.value,
+                onChanged: (value) {
+                  if (value != null) {
+                    final city = controller.cities.firstWhere(
+                      (c) => c['id'].toString() == value,
+                      orElse: () => {'id': '', 'name': ''},
+                    );
+                    controller.selectCity(value, city['name'].toString());
+                  }
+                },
+              )),
         SizedBox(height: 12.h),
         CustomDropdown<String>(
           items: [

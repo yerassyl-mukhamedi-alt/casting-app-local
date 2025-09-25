@@ -17,7 +17,6 @@ import '../presentation/actor_browse_screen/actor_browse_screen.dart';
 import '../presentation/animal_registration_screen/animal_registration_screen.dart';
 import '../presentation/props_registration_screen/props_registration_screen.dart';
 import '../presentation/equipment_registration_screen/equipment_registration_screen.dart';
-import '../presentation/main_page_screen/main_page_screen.dart';
 import '../presentation/search_results_screen/search_results_screen.dart';
 import '../presentation/profile_screen/profile_screen.dart';
 import '../presentation/service_detail_screen/service_detail_screen.dart';
@@ -45,7 +44,6 @@ import '../presentation/actor_browse_screen/binding/actor_browse_binding.dart';
 import '../presentation/animal_registration_screen/binding/animal_registration_binding.dart';
 import '../presentation/props_registration_screen/binding/props_registration_binding.dart';
 import '../presentation/equipment_registration_screen/binding/equipment_registration_binding.dart';
-import '../presentation/main_page_screen/binding/main_page_binding.dart';
 import '../presentation/search_results_screen/binding/search_results_binding.dart';
 import '../presentation/profile_screen/binding/profile_binding.dart';
 import '../presentation/service_detail_screen/binding/service_detail_binding.dart';
@@ -84,7 +82,6 @@ class AppRoutes {
   static const String propsRegistrationScreen = '/props_registration_screen';
   static const String equipmentRegistrationScreen =
       '/equipment_registration_screen';
-  static const String mainPageScreen = '/main_page_screen';
   static const String searchResultsScreen = '/search_results_screen';
   static const String profileScreen = '/profile_screen';
   static const String serviceDetailScreen = '/service_detail_screen';
@@ -184,11 +181,6 @@ class AppRoutes {
       name: equipmentRegistrationScreen,
       page: () => EquipmentRegistrationScreen(),
       bindings: [EquipmentRegistrationBinding()],
-    ),
-    GetPage(
-      name: mainPageScreen,
-      page: () => MainPageScreen(),
-      bindings: [MainPageBinding()],
     ),
     GetPage(
       name: searchResultsScreen,

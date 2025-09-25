@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/app_export.dart';
 import '../../../data/apiClient/api_client.dart';
 import '../../../data/models/country_model.dart';
+import '../../../services/google_sign_in_service.dart';
 
 class LoginController extends GetxController {
   late TextEditingController phoneController;
@@ -142,6 +143,22 @@ class LoginController extends GetxController {
         return '996';
       default:
         return '7';
+    }
+  }
+
+  void handleGoogleSignIn() async {
+    print('🔄 [LOGIN] Starting Google Sign-In...');
+    isLoading.value = true;
+
+    try {
+      await GoogleSignInService.signInWithGoogle(
+        Get.context!,
+        isSignUp: false,
+      );
+    } catch (e) {
+      print('❌ [LOGIN] Google Sign-In Error: $e');
+    } finally {
+      isLoading.value = false;
     }
   }
 }

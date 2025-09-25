@@ -8,14 +8,8 @@ class ApiClient {
   // Use 10.0.2.2 for Android emulator, localhost for iOS/web
   // For physical Android device, use your machine's IP address
   static String get baseUrl {
-    if (Platform.isAndroid) {
-      // For Android emulator use 10.0.2.2
-      // For physical device, replace with your machine's IP address
-      return 'http://10.0.2.2:10001/api';
-      // return 'http://192.168.0.104:10001/api'; // Replace with your IP
-    } else {
-      return 'http://localhost:10001/api';
-    }
+    // Production server URL
+    return 'http://94.131.82.54:15030/api';
   }
   
   static const String authToken = 'auth_token';
@@ -65,10 +59,10 @@ class ApiClient {
   // Get current language for API calls
   String get currentLanguage {
     try {
-      // Try to get from storage first, fallback to 'ru'
-      return storage.read('selected_language') ?? 'ru';
+      // Try to get from storage first, fallback to 'uz'
+      return storage.read('selected_language') ?? 'uz';
     } catch (e) {
-      return 'ru'; // fallback to Russian
+      return 'uz'; // fallback to Uzbek
     }
   }
   
@@ -258,7 +252,6 @@ class ApiClient {
 
   // Get Services
   Future<Map<String, dynamic>> getServices({
-    String? regionId,
     String? cityId,
     String? categoryId,
     String? subcategoryId,
@@ -272,7 +265,6 @@ class ApiClient {
       
       // Build query parameters
       final queryParams = <String, String>{};
-      if (regionId != null) queryParams['regionId'] = regionId;
       if (cityId != null) queryParams['cityId'] = cityId;
       if (categoryId != null) queryParams['categoryId'] = categoryId;
       if (subcategoryId != null) queryParams['subcategoryId'] = subcategoryId;
@@ -441,6 +433,37 @@ class ApiClient {
       } else {
         return {'success': false, 'error': 'Network error: ${e.toString()}'};
       }
+    }
+  }
+
+  // Attach Google Account
+  Future<Map<String, dynamic>?> attachGoogle({required String googleToken}) async {
+    try {
+      print('🔄 [API] Attaching Google account...');
+      print('🔗 [API] URL: $baseUrl/auth/attach-google');
+
+      final response = await http.post(
+        Uri.parse('$baseUrl/auth/attach-google'),
+        headers: headers,
+        body: jsonEncode({'googleToken': googleToken}),
+      ).timeout(
+        Duration(seconds: 10),
+        onTimeout: () {
+          throw Exception('Request timeout');
+        },
+      );
+
+      print('✅ [API] Google attach response status: ${response.statusCode}');
+      print('✅ [API] Google attach response body: ${response.body}');
+
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body);
+      } else {
+        return null;
+      }
+    } catch (e) {
+      print('❌ [API] Google attach error: $e');
+      return null;
     }
   }
 
@@ -726,6 +749,75 @@ class ApiClient {
     }
   }
   
+  // Get cities
+  Future<Map<String, dynamic>> getCities() async {
+    try {
+      print('🔄 [API] Fetching cities');
+
+      final uri = Uri.parse('$baseUrl/location/cities');
+      print('📍 [API] Request URL: $uri');
+
+      final response = await http.get(uri, headers: headers);
+      print('✅ [API] Get cities response status: ${response.statusCode}');
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        return {
+          'success': true,
+          'data': data,
+        };
+      } else {
+        return {
+          'success': false,
+          'error': 'Failed to fetch cities',
+        };
+      }
+    } catch (e) {
+      print('❌ [API] Error fetching cities: $e');
+      return {
+        'success': false,
+        'error': e.toString(),
+      };
+    }
+  }
+
+  // Get regions with optional country filter
+  Future<Map<String, dynamic>> getRegions({String? country, String? lang}) async {
+    try {
+      print('🔄 [API] Fetching regions - country: $country, lang: $lang');
+
+      final queryParams = <String, dynamic>{};
+      if (country != null) queryParams['country'] = country;
+      if (lang != null) queryParams['lang'] = lang;
+
+      // Use the correct endpoint with /location/ prefix
+      final uri = Uri.parse('$baseUrl/location/regions').replace(queryParameters: queryParams);
+      print('📍 [API] Request URL: $uri');
+      
+      final response = await http.get(uri, headers: headers);
+      print('✅ [API] Get regions response status: ${response.statusCode}');
+      
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        return {
+          'success': true,
+          'data': data,
+        };
+      } else {
+        return {
+          'success': false,
+          'error': 'Failed to fetch regions',
+        };
+      }
+    } catch (e) {
+      print('❌ [API] Error fetching regions: $e');
+      return {
+        'success': false,
+        'error': e.toString(),
+      };
+    }
+  }
+  
   // Get service groups for a subcategory
   // Get service groups by subcategory ID
   Future<Map<String, dynamic>> getServiceGroupsBySubcategory(String subcategoryId) async {
@@ -820,11 +912,11 @@ class ApiClient {
     try {
       print('🔄 [API] Fetching all categories');
       
-      // Add language parameter
+      // Add language parameter using current app language
       final uri = Uri.parse('$baseUrl/categories').replace(
-        queryParameters: {'lang': 'ru'}
+        queryParameters: {'lang': currentLanguage}
       );
-      print('🔗 [API] URL: $uri');
+      print('🔗 [API] URL: $uri (language: $currentLanguage)');
       
       final response = await http.get(
         uri,
@@ -1033,15 +1125,20 @@ class ApiClient {
   Future<Map<String, dynamic>> getServicesByGroupId(String serviceGroupId, {
     int page = 1,
     int limit = 20,
+    String? cityId,
   }) async {
     try {
-      print('🔄 [API] Fetching services by group ID: $serviceGroupId');
-      
+      print('🔄 [API] Fetching services by group ID: $serviceGroupId, cityId: $cityId');
+
       // Build query parameters
       final queryParams = <String, String>{};
       queryParams['serviceGroupId'] = serviceGroupId;
       queryParams['page'] = page.toString();
       queryParams['limit'] = limit.toString();
+      if (cityId != null && cityId.isNotEmpty) {
+        // Only use cityId, no regionId needed
+        queryParams['cityId'] = cityId;
+      }
       
       final uri = Uri.parse('$baseUrl/services').replace(queryParameters: queryParams);
       print('🔗 [API] Full services by group URL: $uri');
@@ -1939,7 +2036,6 @@ class ApiClient {
     int limit = 20,
     String? categoryId,
     String? cityId,
-    String? regionId,
     String? subcategoryId,
   }) async {
     try {
@@ -1951,7 +2047,6 @@ class ApiClient {
         'limit': limit.toString(),
         if (categoryId != null) 'categoryId': categoryId,
         if (cityId != null) 'cityId': cityId,
-        if (regionId != null) 'regionId': regionId,
         if (subcategoryId != null) 'subcategoryId': subcategoryId,
       };
       

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/app_export.dart';
 import '../../../data/apiClient/api_client.dart';
 import '../models/category_detail_model.dart';
+import '../../home_screen/controller/home_controller.dart'; // For CityModel
 
 class CategoryDetailController extends GetxController {
   final ApiClient apiClient = Get.find<ApiClient>();
@@ -14,6 +15,14 @@ class CategoryDetailController extends GetxController {
   // Category info from navigation
   String categoryId = '';
   String categoryName = '';
+  String? cityId;
+  String? cityName;
+  
+  // City dropdown functionality
+  RxList<CityModel> cities = <CityModel>[].obs;
+  Rx<CityModel?> selectedCity = Rx<CityModel?>(null);
+  RxBool showCityDropdown = false.obs;
+  RxBool isLoadingCities = false.obs;
   
   @override
   void onInit() {
@@ -24,11 +33,116 @@ class CategoryDetailController extends GetxController {
     if (arguments != null) {
       categoryId = arguments['categoryId'] ?? '';
       categoryName = arguments['categoryName'] ?? '';
+      cityId = arguments['cityId'];
+      cityName = arguments['cityName'];
+      
+      // Set initial selected city
+      if (cityId != null && cityName != null) {
+        selectedCity.value = CityModel(id: cityId!, name: cityName!);
+      }
+      
+      print('🟢 [CategoryDetail] Received cityId: $cityId');
+      print('🟢 [CategoryDetail] Received cityName: $cityName');
     }
+    
+    // Fetch cities for dropdown
+    _fetchCities();
     
     if (categoryId.isNotEmpty) {
       fetchCategoryDetails();
     }
+  }
+  
+  Future<void> _fetchCities() async {
+    try {
+      isLoadingCities.value = true;
+      
+      // Fetch regions with country=UZ filter
+      final result = await apiClient.getRegions(country: 'UZ');
+      
+      if (result['success'] == true && result['data'] != null) {
+        final dynamic responseData = result['data'];
+        List<dynamic> regionsData = [];
+        
+        if (responseData is Map && responseData['data'] != null) {
+          regionsData = responseData['data'] as List;
+        } else if (responseData is List) {
+          regionsData = responseData;
+        }
+        
+        if (regionsData.isNotEmpty) {
+          // Convert regions to CityModel list
+          cities.value = regionsData.map((region) {
+            String regionName = 'Unknown';
+            
+            if (region['translations'] != null && region['translations'] is List) {
+              final translations = region['translations'] as List;
+              
+              // Try to find Uzbek translation first
+              final uzTranslation = translations.firstWhere(
+                (t) => t['language'] == 'uz',
+                orElse: () => null,
+              );
+              
+              if (uzTranslation != null) {
+                regionName = uzTranslation['name'] ?? 'Unknown';
+              } else {
+                // Fallback to Russian or first available
+                final ruTranslation = translations.firstWhere(
+                  (t) => t['language'] == 'ru',
+                  orElse: () => translations.isNotEmpty ? translations[0] : null,
+                );
+                if (ruTranslation != null) {
+                  regionName = ruTranslation['name'] ?? 'Unknown';
+                }
+              }
+            }
+            
+            return CityModel(
+              id: region['id']?.toString() ?? '',
+              name: regionName,
+            );
+          }).toList();
+          
+          // Sort cities - Tashkent first, then Samarkand
+          cities.sort((a, b) {
+            final aName = a.name.toLowerCase();
+            final bName = b.name.toLowerCase();
+            
+            if (aName.contains('tashkent') || aName.contains('toshkent')) return -1;
+            if (bName.contains('tashkent') || bName.contains('toshkent')) return 1;
+            if (aName.contains('samarkand') || aName.contains('samarqand')) return -1;
+            if (bName.contains('samarkand') || bName.contains('samarqand')) return 1;
+            return a.name.compareTo(b.name);
+          });
+          
+          // Set default city if none selected
+          if (selectedCity.value == null && cities.isNotEmpty) {
+            selectedCity.value = cities.first;
+            cityId = cities.first.id;
+            cityName = cities.first.name;
+          }
+        }
+      }
+    } catch (e) {
+      print('❌ [CategoryDetail] Error fetching cities: $e');
+    } finally {
+      isLoadingCities.value = false;
+    }
+  }
+  
+  void toggleCityDropdown() {
+    showCityDropdown.value = !showCityDropdown.value;
+  }
+  
+  void selectCity(CityModel city) {
+    selectedCity.value = city;
+    cityId = city.id;
+    cityName = city.name;
+    showCityDropdown.value = false;
+    
+    // Optionally refresh data with new city filter
+    // fetchCategoryDetails();
   }
   
   Future<void> fetchCategoryDetails() async {
@@ -78,12 +192,18 @@ class CategoryDetailController extends GetxController {
   }
   
   void onServiceGroupTap(ServiceGroupModel serviceGroup) {
+    print('🟡 [ServiceGroup] Tapped: ${serviceGroup.name}');
+    print('🟡 [ServiceGroup] Passing cityId: $cityId');
+    print('🟡 [ServiceGroup] Passing cityName: $cityName');
+    
     // Navigate to services list for this service group
     Get.toNamed(AppRoutes.serviceListScreen, arguments: {
       'serviceGroupId': serviceGroup.id,
       'serviceGroupName': serviceGroup.name,
       'categoryId': categoryId,
       'subcategoryId': serviceGroup.subcategoryId,
+      'cityId': cityId,
+      'cityName': cityName,
     });
   }
   

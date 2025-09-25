@@ -22,6 +22,8 @@ class ServiceSelectionScreen extends StatelessWidget {
           image: DecorationImage(
             image: AssetImage(ImageConstant.imgGroupGray90007891x391),
             fit: BoxFit.cover,
+          
+            opacity: 0.3,
           ),
         ),
         child: Column(

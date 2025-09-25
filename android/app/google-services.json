@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "908177884186",
+    "project_id": "casting-63e51",
+    "storage_bucket": "casting-63e51.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:908177884186:android:45b61252fe469b3426fda3",
+        "android_client_info": {
+          "package_name": "com.tweensapplication.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "908177884186-o49ck8vvinkn9rmqobut2l26sca3uflu.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.tweensapplication.app",
+            "certificate_hash": "25a1dc80ce8b3b6a4ea47a2166dff9a671ccb0d8"
+          }
+        },
+        {
+          "client_id": "908177884186-5ah777omjr219n9svjqhtfbus69rm1ml.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCH1ubXD3cOf0FfaUcVyBjgW-ML_YF5VVs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "908177884186-5ah777omjr219n9svjqhtfbus69rm1ml.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

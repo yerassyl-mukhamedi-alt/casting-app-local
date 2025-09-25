@@ -5,6 +5,7 @@ import '../../widgets/common_bottom_navigation.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_image_view.dart';
 import '../../widgets/custom_input_field.dart';
+import '../../widgets/custom_dropdown.dart';
 import './controller/animal_registration_controller.dart';
 
 class AnimalRegistrationScreen extends StatelessWidget {
@@ -23,6 +24,8 @@ class AnimalRegistrationScreen extends StatelessWidget {
           image: DecorationImage(
             image: AssetImage(ImageConstant.imgGroupGray90007891x391),
             fit: BoxFit.cover,
+          
+            opacity: 0.3,
           ),
         ),
         child: Column(
@@ -187,12 +190,55 @@ class AnimalRegistrationScreen extends StatelessWidget {
           onChanged: (value) => controller.onEmailChanged(value),
         ),
         SizedBox(height: 12.h),
-        CustomInputField(
-          placeholder: 'Город/район',
-          height: 37.h,
-          controller: controller.locationController,
-          onChanged: (value) => controller.onLocationChanged(value),
-        ),
+        // City dropdown
+        Obx(() => controller.isLoadingCities.value
+            ? Container(
+                height: 37.h,
+                child: Center(
+                  child: CircularProgressIndicator(
+                    color: appTheme.colorFFF78D,
+                  ),
+                ),
+              )
+            : controller.cities.isEmpty
+                ? Container(
+                    height: 37.h,
+                    padding: EdgeInsets.symmetric(horizontal: 12.h),
+                    decoration: BoxDecoration(
+                      color: appTheme.colorFFE5E5,
+                      borderRadius: BorderRadius.circular(10.h),
+                    ),
+                    child: Center(
+                      child: Text(
+                        'Города не найдены',
+                        style: TextStyleHelper.instance.body14Medium.copyWith(
+                          color: appTheme.colorFF8080,
+                        ),
+                      ),
+                    ),
+                  )
+                : CustomDropdown<String>(
+                    items: controller.cities
+                        .map((city) => CustomDropdownItem<String>(
+                              value: city['id'] as String,
+                              text: city['name'] as String,
+                            ))
+                        .toList(),
+                    hint: 'Город/район*',
+                    height: 37.h,
+                    selectedValue: controller.selectedCityId.value.isNotEmpty 
+                        ? controller.selectedCityId.value 
+                        : null,
+                    onChanged: (cityId) {
+                      if (cityId != null) {
+                        final city = controller.cities.firstWhere(
+                          (c) => c['id'] == cityId,
+                          orElse: () => {'name': ''},
+                        );
+                        controller.selectCity(cityId, city['name'] as String);
+                      }
+                    },
+                  )),
       ],
     );
   }
@@ -300,33 +346,4 @@ class AnimalRegistrationScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildDebugAutofillButton() {
-    return Center(
-      child: ElevatedButton(
-        onPressed: () => controller.autofillDebugData(),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.orange[600],
-          foregroundColor: Colors.white,
-          padding: EdgeInsets.symmetric(horizontal: 24.h, vertical: 12.h),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8.h),
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.auto_fix_high),
-            SizedBox(width: 8.h),
-            Text(
-              'AUTOFILL DEBUG (DEV)',
-              style: TextStyle(
-                fontSize: 12.fSize,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }

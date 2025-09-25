@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'dart:math';
 import 'dart:io';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
 import '../models/casting_service_registration_model.dart';
 import '../models/language_skill_model.dart';
 import '../models/basic_skill_model.dart';
@@ -55,6 +57,11 @@ class CastingServiceRegistrationController extends GetxController {
   Rx<String> selectedSportsType = ''.obs;
   Rx<String> selectedDanceType = ''.obs;
   Rx<String> selectedInstrumentType = ''.obs;
+  Rx<String> selectedCityId = ''.obs; // This will store the regionId
+  Rx<String> selectedCityName = ''.obs;
+  Rx<String> actualCityId = ''.obs; // This will store the actual cityId from API
+  RxList<Map<String, dynamic>> cities = <Map<String, dynamic>>[].obs;
+  RxBool isLoadingCities = false.obs;
 
   // File variables
   Rx<List<PlatformFile>> selectedPhotos = Rx<List<PlatformFile>>(
@@ -77,18 +84,102 @@ class CastingServiceRegistrationController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    
+
     // Get category data from navigation arguments
     final arguments = Get.arguments;
     if (arguments != null) {
       categoryId = arguments['categoryId'] ?? '';
       categoryName = arguments['categoryName'] ?? '';
     }
-    
+
     initializeData();
+    loadCities();
     if (categoryId.isNotEmpty) {
       fetchCategoryDetails();
     }
+  }
+
+  void autofillForm() {
+    // Personal Information
+    firstNameController.text = 'John';
+    lastNameController.text = 'Doe';
+    patronymicController.text = 'Michael';
+    birthDateController.text = '01.01.1990';
+    citizenshipController.text = 'Uzbekistan';
+    nationalityController.text = 'Uzbek';
+
+    // Work Information
+    selectedGender.value = 'Мужской';
+    selectedShift.value = 'Полный день';
+    shiftPriceController.text = '50000';
+
+    // Contact Information - Email in English format
+    phoneController.text = '+998901234567';
+    emailController.text = 'john.doe@example.com';
+    instagramController.text = '@johndoe';
+    tiktokController.text = '@johndoe_casting';
+
+    // Physical Characteristics
+    selectedAppearanceType.value = 'Европейский';
+    heightController.text = '180';
+    weightController.text = '75';
+    clothingSizeController.text = 'L';
+    shoeSizeController.text = '42';
+    eyeColorController.text = 'Карие';
+    hairColorController.text = 'Черные';
+
+    // Skills
+    selectedSportsType.value = 'Футбол';
+    selectedDanceType.value = 'Современные';
+    selectedInstrumentType.value = 'Гитара';
+    otherSkillsController.text = 'Актерское мастерство, вокал';
+
+    // Languages - Select some languages
+    if (languageSkills.length >= 2) {
+      languageSkills[0].isSelected?.value = true; // узбекский
+      languageSkills[1].isSelected?.value = true; // русский
+    }
+
+    // Basic Skills - Select some skills
+    if (basicSkills.length >= 3) {
+      basicSkills[0].isSelected?.value = true; // боевые искусства
+      basicSkills[5].isSelected?.value = true; // спорт
+      basicSkills[7].isSelected?.value = true; // танцы
+    }
+
+    // Vehicle Types - Select car
+    if (vehicleTypes.length >= 1) {
+      vehicleTypes[0].isSelected?.value = true; // автомобиль
+    }
+
+    // License Categories - Select B
+    if (licenseCategories.length >= 10) {
+      licenseCategories[9].isSelected?.value = true; // В
+    }
+
+    // Transmission Types - Select automatic and manual
+    if (transmissionTypes.length >= 1) {
+      transmissionTypes[0].isSelected?.value = true; // автомат и механика
+    }
+
+    // About Me
+    aboutMeController.text = 'Experienced casting professional with 5+ years in the industry. Fluent in multiple languages and skilled in various performance arts. Available for film, TV, and commercial projects.';
+
+    // Refresh all observable lists
+    languageSkills.refresh();
+    basicSkills.refresh();
+    vehicleTypes.refresh();
+    licenseCategories.refresh();
+    transmissionTypes.refresh();
+
+    Get.snackbar(
+      'Автозаполнение',
+      'Форма заполнена тестовыми данными',
+      snackPosition: SnackPosition.BOTTOM,
+      backgroundColor: appTheme.colorFFF78D,
+      colorText: appTheme.blackCustom,
+      duration: Duration(seconds: 2),
+    );
   }
   
   Future<void> fetchCategoryDetails() async {
@@ -251,6 +342,177 @@ class CastingServiceRegistrationController extends GetxController {
     selectedPortfolio.value = files;
   }
 
+  Future<void> loadCities() async {
+    try {
+      isLoadingCities.value = true;
+      print('🔄 [ServiceReg] Fetching Uzbekistan regions...');
+      
+      // Fetch regions with country=UZ filter
+      final result = await _apiClient.getRegions(country: 'UZ');
+      print('🔄 [ServiceReg] API response: ${result['success']}');
+      
+      if (result['success'] == true && result['data'] != null) {
+        // The API returns data directly, not nested
+        final dynamic responseData = result['data'];
+        List<dynamic> regionsData = [];
+        
+        // Check if it's nested or direct
+        if (responseData is Map && responseData['data'] != null) {
+          regionsData = responseData['data'] as List;
+        } else if (responseData is List) {
+          regionsData = responseData;
+        }
+        
+        if (regionsData.isNotEmpty) {
+          print('🔄 [ServiceReg] Found ${regionsData.length} regions');
+          
+          // Convert regions to city list (treating regions as cities)
+          List<Map<String, dynamic>> allCities = [];
+          
+          for (var region in regionsData) {
+            String regionName = 'Unknown';
+            
+            if (region['translations'] != null && region['translations'] is List) {
+              final translations = region['translations'] as List;
+              
+              // Try to find Uzbek translation first
+              final uzTranslation = translations.firstWhere(
+                (t) => t['language'] == 'uz',
+                orElse: () => null,
+              );
+              
+              if (uzTranslation != null) {
+                regionName = uzTranslation['name'] ?? 'Unknown';
+              } else {
+                // Fallback to Russian
+                final ruTranslation = translations.firstWhere(
+                  (t) => t['language'] == 'ru',
+                  orElse: () => null,
+                );
+                
+                if (ruTranslation != null) {
+                  regionName = ruTranslation['name'] ?? 'Unknown';
+                } else if (translations.isNotEmpty) {
+                  // Fallback to first available translation
+                  regionName = translations[0]['name'] ?? 'Unknown';
+                }
+              }
+            }
+            
+            allCities.add({
+              'id': region['id']?.toString() ?? '',
+              'name': regionName,
+            });
+          }
+          
+          // Sort cities - Tashkent/Toshkent first, then Samarkand
+          allCities.sort((a, b) {
+            final aName = a['name'].toString().toLowerCase();
+            final bName = b['name'].toString().toLowerCase();
+            
+            if (aName.contains('tashkent') || aName.contains('toshkent') || aName.contains('ташкент')) return -1;
+            if (bName.contains('tashkent') || bName.contains('toshkent') || bName.contains('ташкент')) return 1;
+            if (aName.contains('samarkand') || aName.contains('samarqand') || aName.contains('самарканд')) return -1;
+            if (bName.contains('samarkand') || bName.contains('samarqand') || bName.contains('самарканд')) return 1;
+            return aName.compareTo(bName);
+          });
+          
+          cities.value = allCities;
+          print('✅ [ServiceReg] Loaded ${cities.length} cities');
+          
+          // Set default city to Tashkent if it's the first in the list
+          if (cities.isNotEmpty && selectedCityId.value.isEmpty) {
+            // Use await since selectCity is now async
+            selectCity(cities.first['id'], cities.first['name']).then((_) {
+              print('✅ [ServiceReg] Default city set with cityId: ${actualCityId.value}');
+            });
+          }
+        } else {
+          print('⚠️ [ServiceReg] No regions found');
+          _loadFallbackCities();
+        }
+      } else {
+        print('❌ [ServiceReg] API request failed');
+        _loadFallbackCities();
+      }
+    } catch (e) {
+      print('❌ [ServiceReg] Error loading cities: $e');
+      _loadFallbackCities();
+    } finally {
+      isLoadingCities.value = false;
+    }
+  }
+  
+  void _loadFallbackCities() {
+    print('🔄 [ServiceReg] Loading fallback Uzbek cities');
+    cities.value = [
+      {'id': '1', 'name': 'Toshkent'},
+      {'id': '2', 'name': 'Samarqand'},
+      {'id': '3', 'name': 'Buxoro'},
+      {'id': '4', 'name': 'Xiva'},
+      {'id': '5', 'name': 'Andijon'},
+      {'id': '6', 'name': 'Namangan'},
+      {'id': '7', 'name': 'Farg\'ona'},
+      {'id': '8', 'name': 'Qarshi'},
+      {'id': '9', 'name': 'Guliston'},
+      {'id': '10', 'name': 'Termiz'},
+      {'id': '11', 'name': 'Navoiy'},
+      {'id': '12', 'name': 'Jizzax'},
+      {'id': '13', 'name': 'Nukus'},
+      {'id': '14', 'name': 'Urganch'},
+    ];
+    
+    // Set default to Tashkent
+    if (cities.isNotEmpty && selectedCityId.value.isEmpty) {
+      selectCity(cities.first['id'], cities.first['name']);
+    }
+  }
+
+  Future<void> selectCity(String regionId, String regionName) async {
+    // For Uzbekistan, we need to fetch the associated cityId for the region
+    selectedCityId.value = regionId; // Store regionId temporarily
+    selectedCityName.value = regionName;
+    locationController.text = regionName;
+    
+    // Fetch the actual cityId for this region and wait for it
+    await _fetchCityForRegion(regionId);
+  }
+  
+  Future<void> _fetchCityForRegion(String regionId) async {
+    try {
+      print('🔄 [ServiceReg] Fetching city for region: $regionId');
+      
+      // Fetch cities for this specific region
+      final uri = Uri.parse('${ApiClient.baseUrl}/cities').replace(
+        queryParameters: {'regionId': regionId}
+      );
+      
+      final response = await http.get(uri, headers: _apiClient.headers);
+      
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        
+        if (data['data'] != null && data['data'] is List && (data['data'] as List).isNotEmpty) {
+          final city = data['data'][0]; // Get the first (and only) city for UZ region
+          final cityId = city['id']?.toString() ?? '';
+          
+          // Update the actual cityId
+          actualCityId.value = cityId;
+          print('✅ [ServiceReg] Found cityId: $cityId for region: $regionId');
+        } else {
+          print('⚠️ [ServiceReg] No city found for region: $regionId');
+          actualCityId.value = '';
+        }
+      } else {
+        print('❌ [ServiceReg] Failed to fetch city for region');
+        actualCityId.value = '';
+      }
+    } catch (e) {
+      print('❌ [ServiceReg] Error fetching city: $e');
+      actualCityId.value = '';
+    }
+  }
+
   void toggleLanguageSelection(int index) {
     if (index < languageSkills.length) {
       languageSkills[index].isSelected?.value =
@@ -370,12 +632,25 @@ class CastingServiceRegistrationController extends GetxController {
       );
 
       // Prepare service data according to API structure
+      // Debug: Log the IDs being sent
+      print('🔍 [ServiceReg] Selected regionId: ${selectedCityId.value}');
+      print('🔍 [ServiceReg] Actual cityId to send: ${actualCityId.value}');
+      
+      // If no cityId, wait a bit and try to fetch it again
+      if (actualCityId.value.isEmpty && selectedCityId.value.isNotEmpty) {
+        print('⚠️ [ServiceReg] CityId is empty, trying to fetch it now...');
+        await _fetchCityForRegion(selectedCityId.value);
+        print('🔍 [ServiceReg] After fetch, cityId: ${actualCityId.value}');
+      }
+      
       final serviceData = {
         // Basic Service Info (required)
         "title": "${firstNameController.text.trim()} ${lastNameController.text.trim()} - Casting Services",
         "description": aboutMeController.text.trim(),
         "price": int.tryParse(shiftPriceController.text.replaceAll(RegExp(r'[^\d]'), '')) ?? 0,
         "address": locationController.text.trim(),
+        // For Uzbekistan: only send cityId (not regionId)
+        "cityId": actualCityId.value.isNotEmpty ? actualCityId.value : null,
         
         // Category IDs (required) - now dynamically selected
         "categoryId": categoryId.isNotEmpty ? categoryId : "3d0cd6c5-bd47-47b9-a77a-43f124afed5a",
@@ -392,7 +667,7 @@ class CastingServiceRegistrationController extends GetxController {
         "birthDate": birthDateController.text,
         "citizenship": citizenshipController.text,
         "nationality": nationalityController.text,
-        "location": locationController.text,
+        "location": selectedCityName.value.isNotEmpty ? selectedCityName.value : locationController.text,
         
         // Work Information
         "shift": selectedShift.value,
@@ -474,17 +749,17 @@ class CastingServiceRegistrationController extends GetxController {
               PromotionDialog(
                 serviceId: serviceId,
                 onComplete: (promoted) {
-                  // Navigate to main page after dialog closes
+                  // Navigate to home screen after dialog closes
                   Future.delayed(Duration(milliseconds: 500), () {
-                    Get.offAllNamed(AppRoutes.mainPageScreen);
+                    Get.offAllNamed(AppRoutes.homeScreen);
                   });
                 },
               ),
               barrierDismissible: false,
             );
           } else {
-            // If no service ID, navigate to main page
-            Get.offAllNamed(AppRoutes.mainPageScreen);
+            // If no service ID, navigate to home screen
+            Get.offAllNamed(AppRoutes.homeScreen);
           }
         });
       } else {
@@ -565,99 +840,6 @@ class CastingServiceRegistrationController extends GetxController {
     return selected;
   }
 
-  void autofillDebugData() {
-    final random = Random();
-    
-    // Random names and data
-    final firstNames = ['Александр', 'Дмитрий', 'Максим', 'Артем', 'Иван', 'Анна', 'Мария', 'Елена', 'Ольга', 'Татьяна'];
-    final lastNames = ['Иванов', 'Петров', 'Сидоров', 'Козлов', 'Васильев', 'Иванова', 'Петрова', 'Сидорова', 'Козлова', 'Васильева'];
-    final patronymics = ['Александрович', 'Дмитриевич', 'Максимович', 'Артемович', 'Иванович', 'Александровна', 'Дмитриевна', 'Максимовна', 'Артемовна', 'Ивановна'];
-    final cities = ['Ташкент', 'Самарканд', 'Бухара', 'Андижан', 'Наманган', 'Фергана', 'Нукус', 'Карши', 'Термез', 'Коканд'];
-    final nationalities = ['узбек', 'русский', 'таджик', 'казах', 'киргиз', 'туркмен', 'татар', 'украинец'];
-    final eyeColors = ['карие', 'голубые', 'зеленые', 'серые', 'черные'];
-    final hairColors = ['черные', 'каштановые', 'светлые', 'рыжие', 'темно-русые', 'седые'];
-    final genders = ['male', 'female'];
-    final shifts = ['day', 'night', 'flexible'];
-    final appearanceTypes = ['european', 'asian', 'mixed'];
-    final sportsTypes = ['football', 'basketball', 'tennis', 'swimming', 'boxing'];
-    final danceTypes = ['ballroom', 'hip-hop', 'ballet', 'folk', 'modern'];
-    final instrumentTypes = ['piano', 'guitar', 'violin', 'drums', 'flute'];
-    
-    // Fill text controllers
-    firstNameController.text = firstNames[random.nextInt(firstNames.length)];
-    lastNameController.text = lastNames[random.nextInt(lastNames.length)];
-    patronymicController.text = patronymics[random.nextInt(patronymics.length)];
-    birthDateController.text = '${random.nextInt(28) + 1}.${random.nextInt(12) + 1}.${1980 + random.nextInt(25)}';
-    citizenshipController.text = 'Узбекистан';
-    nationalityController.text = nationalities[random.nextInt(nationalities.length)];
-    locationController.text = cities[random.nextInt(cities.length)];
-    shiftPriceController.text = '${(random.nextInt(500) + 100) * 1000}';
-    phoneController.text = '+998${90 + random.nextInt(9)}${random.nextInt(9000000) + 1000000}';
-    emailController.text = '${firstNameController.text.toLowerCase()}.${lastNameController.text.toLowerCase()}@example.com';
-    instagramController.text = '@${firstNameController.text.toLowerCase()}_${lastNameController.text.toLowerCase()}';
-    tiktokController.text = '@${firstNameController.text.toLowerCase()}_tiktok';
-    otherLanguagesController.text = 'Французский, Немецкий';
-    heightController.text = '${160 + random.nextInt(30)}';
-    weightController.text = '${50 + random.nextInt(40)}';
-    clothingSizeController.text = '${38 + random.nextInt(10) * 2}';
-    shoeSizeController.text = '${36 + random.nextInt(12)}';
-    eyeColorController.text = eyeColors[random.nextInt(eyeColors.length)];
-    hairColorController.text = hairColors[random.nextInt(hairColors.length)];
-    otherSkillsController.text = 'Фотография, Видеомонтаж, Дизайн';
-    aboutMeController.text = 'Опытный актер с большим опытом работы в театре и кино. Готов к новым вызовам и интересным проектам. Обладаю хорошими коммуникативными навыками и профессиональным подходом к работе.';
-    
-    // Set random selections and trigger setters for dropdowns
-    setGender(genders[random.nextInt(genders.length)]);
-    setShift(shifts[random.nextInt(shifts.length)]);
-    setAppearanceType(appearanceTypes[random.nextInt(appearanceTypes.length)]);
-    setSportsType(sportsTypes[random.nextInt(sportsTypes.length)]);
-    setDanceType(danceTypes[random.nextInt(danceTypes.length)]);
-    setInstrumentType(instrumentTypes[random.nextInt(instrumentTypes.length)]);
-    
-    // Randomly toggle language skills
-    for (int i = 0; i < languageSkills.length; i++) {
-      if (random.nextBool()) {
-        toggleLanguageSelection(i);
-      }
-    }
-    
-    // Randomly toggle basic skills
-    for (int i = 0; i < basicSkills.length; i++) {
-      if (random.nextBool()) {
-        toggleBasicSkillSelection(i);
-      }
-    }
-    
-    // Randomly toggle vehicle types
-    for (int i = 0; i < vehicleTypes.length; i++) {
-      if (random.nextBool()) {
-        toggleVehicleTypeSelection(i);
-      }
-    }
-    
-    // Randomly toggle license categories
-    for (int i = 0; i < licenseCategories.length; i++) {
-      if (random.nextBool() && random.nextBool()) { // Less likely to select
-        toggleLicenseCategorySelection(i);
-      }
-    }
-    
-    // Randomly toggle transmission types
-    if (random.nextBool()) {
-      toggleTransmissionSelection(0);
-    } else {
-      toggleTransmissionSelection(1);
-    }
-    
-    Get.snackbar(
-      'Debug',
-      'Форма заполнена тестовыми данными',
-      snackPosition: SnackPosition.TOP,
-      backgroundColor: Colors.orange[600],
-      colorText: Colors.white,
-      duration: Duration(seconds: 2),
-    );
-  }
 
   // Image Selection Methods
   Future<void> selectImages() async {

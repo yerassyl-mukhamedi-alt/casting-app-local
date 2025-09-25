@@ -19,30 +19,40 @@ class CategoryDetailScreen extends StatelessWidget {
           image: DecorationImage(
             image: AssetImage(ImageConstant.imgGroupGray90007891x391),
             fit: BoxFit.cover,
+          
+            opacity: 0.3,
           ),
         ),
         child: SafeArea(
           child: Column(
             children: [
-              // Header
+              // Header with city dropdown
               Container(
                 padding: EdgeInsets.symmetric(horizontal: 16.h, vertical: 16.h),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
+                    // Logo
                     CustomImageView(
                       imagePath: ImageConstant.img162x150,
                       height: 40.h,
-                      width: 120.h,
+                      width: 100.h,
                       fit: BoxFit.contain,
                     ),
-                    Text(
-                      controller.categoryName,
-                      style: TextStyleHelper.instance.body14Bold.copyWith(
-                        color: appTheme.whiteCustom,
-                        fontSize: 16.fSize,
+                    // Category name - centered
+                    Expanded(
+                      child: Center(
+                        child: Text(
+                          controller.categoryName,
+                          style: TextStyleHelper.instance.body14Bold.copyWith(
+                            color: appTheme.whiteCustom,
+                            fontSize: 16.fSize,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
                       ),
                     ),
+                    // Spacer to balance the layout
+                    SizedBox(width: 100.h),
                   ],
                 ),
               ),

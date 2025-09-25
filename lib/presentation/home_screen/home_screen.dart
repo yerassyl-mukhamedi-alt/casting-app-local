@@ -29,22 +29,33 @@ class HomeScreen extends StatelessWidget {
               Colors.black.withOpacity(0.5),
               BlendMode.darken,
             ),
+            opacity: 0.3,
           ),
         ),
         child: SingleChildScrollView(
           child: Column(
             children: [
-              _buildHeader(),
-              _buildSearchSection(),
-              _buildBannerCarousel(),
-              _buildGenerateServicesButton(),
-              _buildRandomServicesSection(),
-              _buildCategoryGrid(),
-              _buildPromotionalBanner(),
-              _buildCurrentOffersSection(),
-              _buildTestSection(),
-              _buildBlogSection(),
-              SizedBox(height: 80.h),
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Column(
+                    children: [
+                      _buildHeader(),
+                      _buildSearchSection(),
+                      _buildBannerCarousel(),
+                      // _buildGenerateServicesButton(), // REMOVED: Generate services button
+                      // _buildRandomServicesSection(), // REMOVED: Random services section
+                      _buildCategoryGrid(),
+                      _buildPromotionalBanner(),
+                      _buildCurrentOffersSection(),
+                      // _buildTestSection(), // REMOVED: API test section
+                      _buildBlogSection(),
+                      SizedBox(height: 80.h),
+                    ],
+                  ),
+                  _buildLocationDropdown(), // Add the location dropdown overlay
+                ],
+              ),
             ],
           ),
         ),
@@ -54,77 +65,364 @@ class HomeScreen extends StatelessWidget {
   }
 
   Widget _buildHeader() {
-    return Padding(
-      padding: EdgeInsets.only(
+    return Container(
+      height: 57.h,
+      margin: EdgeInsets.only(
         left: 16.h,
         right: 16.h,
         top: 64.h,
         bottom: 16.h,
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          CustomImageView(
-            imagePath: ImageConstant.img162x150,
-            height: 57.h,
-            width: 170.h,
-            fit: BoxFit.contain,
-          ),
-          Row(
-            children: [
-              CustomImageView(
-                imagePath: ImageConstant.imgIconlyLightoutlineLocation,
-                height: 26.h,
-                width: 26.h,
-              ),
-              SizedBox(width: 8.h),
-              Text(
-                'Toshkent sh.',
-                style: TextStyleHelper.instance.body12SemiBold
-                    .copyWith(height: 1.25),
-              ),
-            ],
-          ),
-        ],
+      child: Center(
+        child: CustomImageView(
+          imagePath: ImageConstant.img162x150,
+          height: 57.h,
+          width: 150.h,
+          fit: BoxFit.contain,
+        ),
       ),
     );
+  }
+
+  Widget _buildLocationDropdown() {
+    return Obx(() => controller.showLocationDropdown.value
+        ? Positioned(
+            top: 180.h, // Position below search bar
+            right: 16.h,
+            width: 200.h,
+            child: Container(
+            constraints: BoxConstraints(maxHeight: 250.h),
+            decoration: BoxDecoration(
+              color: appTheme.whiteCustom,
+              borderRadius: BorderRadius.circular(8.h),
+              border: Border.all(color: appTheme.colorFF8080.withOpacity(0.3)),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.1),
+                  blurRadius: 10,
+                  offset: Offset(0, 4),
+                ),
+              ],
+            ),
+            child: controller.isLoadingLocations.value
+                ? Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(20.h),
+                      child: CircularProgressIndicator(
+                        color: appTheme.colorFF8080,
+                        strokeWidth: 2,
+                      ),
+                    ),
+                  )
+                : ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: controller.cities.length,
+                    itemBuilder: (context, index) {
+                      final city = controller.cities[index];
+                      final isSelected = controller.selectedCity.value?.id == city.id;
+                      
+                      return InkWell(
+                        onTap: () {
+                          controller.selectedCity.value = city;
+                          controller.selectedLocation.value = city.name;
+                          controller.selectedLocationId.value = city.id;
+                          controller.showLocationDropdown.value = false;
+                        },
+                        child: Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 16.h,
+                            vertical: 12.h,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isSelected 
+                                ? appTheme.colorFF8080.withOpacity(0.1)
+                                : Colors.transparent,
+                            border: Border(
+                              bottom: BorderSide(
+                                color: appTheme.colorFF8080.withOpacity(0.1),
+                                width: 1,
+                              ),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.location_on_outlined,
+                                size: 18.h,
+                                color: isSelected 
+                                    ? appTheme.colorFF8080
+                                    : Colors.grey,
+                              ),
+                              SizedBox(width: 12.h),
+                              Expanded(
+                                child: Text(
+                                  city.name,
+                                  style: TextStyleHelper.instance.body14.copyWith(
+                                    color: isSelected 
+                                        ? appTheme.colorFF8080
+                                        : Colors.black87,
+                                    fontWeight: isSelected 
+                                        ? FontWeight.w600
+                                        : FontWeight.normal,
+                                  ),
+                                ),
+                              ),
+                              if (isSelected)
+                                Icon(
+                                  Icons.check,
+                                  size: 18.h,
+                                  color: appTheme.colorFF8080,
+                                ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+            ),
+          )
+        : SizedBox());
   }
 
   Widget _buildSearchSection() {
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: 16.h),
-      child: Container(
-        height: 37.h,
-        decoration: BoxDecoration(
-          color: appTheme.whiteCustom,
-          border: Border.all(color: appTheme.colorFF8080),
-          borderRadius: BorderRadius.circular(8.h),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: controller.searchController,
-                onChanged: (value) => controller.onSearchChanged(value),
-                decoration: InputDecoration(
-                  hintText: 'Qidirish...',
-                  hintStyle: TextStyleHelper.instance.body14,
-                  border: InputBorder.none,
-                  contentPadding: EdgeInsets.symmetric(horizontal: 16.h),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              // Search bar - takes most of the space
+              Expanded(
+                child: Container(
+                  height: 37.h,
+                  decoration: BoxDecoration(
+                    color: appTheme.whiteCustom,
+                    border: Border.all(color: appTheme.colorFF8080),
+                    borderRadius: BorderRadius.circular(8.h),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: controller.searchController,
+                          onChanged: (value) => controller.onSearchChanged(value),
+                          decoration: InputDecoration(
+                            hintText: 'Qidirish...',
+                            hintStyle: TextStyleHelper.instance.body14,
+                            border: InputBorder.none,
+                            contentPadding: EdgeInsets.symmetric(horizontal: 16.h),
+                          ),
+                          style: TextStyleHelper.instance.body14,
+                        ),
+                      ),
+                      Obx(() => controller.searchQuery.value.isNotEmpty
+                          ? GestureDetector(
+                              onTap: () => controller.clearSearch(),
+                              child: Padding(
+                                padding: EdgeInsets.only(right: 8.h),
+                                child: Icon(
+                                  Icons.clear,
+                                  size: 20.h,
+                                  color: appTheme.colorFF8080,
+                                ),
+                              ),
+                            )
+                          : SizedBox()),
+                      Padding(
+                        padding: EdgeInsets.only(right: 16.h),
+                        child: CustomImageView(
+                          imagePath: ImageConstant.imgSearch,
+                          height: 15.h,
+                          width: 14.h,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                style: TextStyleHelper.instance.body14,
               ),
-            ),
-            Padding(
-              padding: EdgeInsets.only(right: 16.h),
-              child: CustomImageView(
-                imagePath: ImageConstant.imgSearch,
-                height: 15.h,
-                width: 14.h,
+              SizedBox(width: 8.h),
+              // City dropdown - compact version
+              GestureDetector(
+                onTap: () {
+                  controller.showLocationDropdown.value =
+                      !controller.showLocationDropdown.value;
+                },
+                child: Container(
+                  height: 37.h,
+                  padding: EdgeInsets.symmetric(horizontal: 12.h),
+                  decoration: BoxDecoration(
+                    color: appTheme.whiteCustom,
+                    borderRadius: BorderRadius.circular(8.h),
+                    border: Border.all(
+                      color: appTheme.colorFF8080,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.location_on,
+                        color: appTheme.colorFF8080,
+                        size: 14.h,
+                      ),
+                      SizedBox(width: 4.h),
+                      Obx(() => ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: 80.h),
+                        child: Text(
+                          controller.selectedCity.value?.name ?? 'Toshkent',
+                          style: TextStyleHelper.instance.body12.copyWith(
+                            color: appTheme.blackCustom,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      )),
+                      Icon(
+                        Icons.arrow_drop_down,
+                        color: appTheme.colorFF8080,
+                        size: 18.h,
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
+          // Search dropdown
+          Obx(() => controller.showSearchDropdown.value
+              ? Container(
+                  margin: EdgeInsets.only(top: 4.h),
+                  width: double.infinity,
+                  constraints: BoxConstraints(maxHeight: 300.h),
+                  decoration: BoxDecoration(
+                    color: appTheme.whiteCustom,
+                    borderRadius: BorderRadius.circular(8.h),
+                    border: Border.all(color: appTheme.colorFF8080.withOpacity(0.3)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.1),
+                        blurRadius: 10,
+                        offset: Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: controller.isSearching.value
+                      ? Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(20.h),
+                            child: CircularProgressIndicator(
+                              color: appTheme.colorFF8080,
+                              strokeWidth: 2,
+                            ),
+                          ),
+                        )
+                      : controller.searchResults.isEmpty
+                          ? Padding(
+                              padding: EdgeInsets.all(16.h),
+                              child: Text(
+                                'Hech narsa topilmadi',
+                                style: TextStyleHelper.instance.body14.copyWith(
+                                  color: Colors.grey,
+                                ),
+                              ),
+                            )
+                          : ListView.builder(
+                              shrinkWrap: true,
+                              itemCount: controller.searchResults.length,
+                              itemBuilder: (context, index) {
+                                final result = controller.searchResults[index];
+                                return InkWell(
+                                  onTap: () => controller.onSearchResultTap(result),
+                                  child: Container(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: 16.h,
+                                      vertical: 12.h,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      border: Border(
+                                        bottom: BorderSide(
+                                          color: appTheme.colorFF8080.withOpacity(0.1),
+                                          width: 1,
+                                        ),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        // Image or Icon
+                                        Container(
+                                          width: 40.h,
+                                          height: 40.h,
+                                          decoration: BoxDecoration(
+                                            color: result['type'] == 'category'
+                                                ? appTheme.colorFFFF7A.withOpacity(0.2)
+                                                : appTheme.colorFF8080.withOpacity(0.1),
+                                            borderRadius: BorderRadius.circular(8.h),
+                                          ),
+                                          child: ClipRRect(
+                                            borderRadius: BorderRadius.circular(8.h),
+                                            child: result['image'] != null
+                                                ? CustomImageView(
+                                                    imagePath: result['image'],
+                                                    height: 40.h,
+                                                    width: 40.h,
+                                                    fit: BoxFit.cover,
+                                                  )
+                                                : Center(
+                                                    child: Icon(
+                                                      result['type'] == 'category'
+                                                          ? Icons.category_outlined
+                                                          : Icons.work_outline,
+                                                      size: 20.h,
+                                                      color: result['type'] == 'category'
+                                                          ? appTheme.colorFFFF7A
+                                                          : appTheme.colorFF8080,
+                                                    ),
+                                                  ),
+                                          ),
+                                        ),
+                                        SizedBox(width: 12.h),
+                                        // Title and subtitle
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                result['title'] ?? '',
+                                                style: TextStyleHelper.instance.body14Bold,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                              if (result['type'] == 'service' && result['price'] != null)
+                                                Text(
+                                                  '${result['price']} сум',
+                                                  style: TextStyleHelper.instance.body12.copyWith(
+                                                    color: appTheme.colorFF8080,
+                                                  ),
+                                                ),
+                                              if (result['type'] == 'category')
+                                                Text(
+                                                  'Kategoriya',
+                                                  style: TextStyleHelper.instance.body12.copyWith(
+                                                    color: Colors.grey,
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ),
+                                        // Arrow
+                                        Icon(
+                                          Icons.arrow_forward_ios,
+                                          size: 16.h,
+                                          color: Colors.grey,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                )
+              : SizedBox()),
+        ],
       ),
     );
   }
@@ -625,7 +923,7 @@ class HomeScreen extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      "${service.price.toStringAsFixed(0)} ₸",
+                      "${service.price.toStringAsFixed(0)} сум",
                       style: TextStyle(
                         fontSize: 16.fSize,
                         fontWeight: FontWeight.bold,

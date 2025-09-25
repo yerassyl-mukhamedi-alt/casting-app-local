@@ -226,10 +226,10 @@ class ServiceSelectionController extends GetxController {
         }
         
         if (controller != null) {
-          print('  ✅ Controller found, triggering autofill...');
-          controller.autofillDebugData();
+          print('  ✅ Controller found, skipping autofill (method removed)...');
+          // autofillDebugData method has been removed from controllers
           
-          // Wait for autofill to complete
+          // Wait before submission
           await Future.delayed(Duration(seconds: 1));
           
           print('  ✅ Submitting form...');

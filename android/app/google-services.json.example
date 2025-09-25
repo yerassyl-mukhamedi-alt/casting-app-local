@@ -1,0 +1,12 @@
+{
+  "IMPORTANT": "This is an example file. You need to:",
+  "steps": [
+    "1. Go to https://console.firebase.google.com",
+    "2. Create a new Firebase project or select existing one",
+    "3. Add an Android app with package name: com.tweensapplication.app",
+    "4. Download the google-services.json file",
+    "5. Replace this file with the downloaded google-services.json",
+    "6. Enable Google Sign-In in Firebase Authentication settings"
+  ],
+  "note": "Without the real google-services.json, Google Sign-In will not work"
+}

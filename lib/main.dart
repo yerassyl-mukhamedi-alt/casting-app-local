@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get_storage/get_storage.dart';
+import 'package:firebase_core/firebase_core.dart';
 
 import 'core/app_export.dart';
 import 'core/auth/auth_guard.dart';
@@ -9,6 +10,17 @@ import 'bindings/initial_binding.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Initialize Firebase if configuration is available
+  try {
+    await Firebase.initializeApp();
+    print('✅ Firebase initialized successfully');
+  } catch (e) {
+    print('⚠️ Firebase initialization failed: $e');
+    print('⚠️ Google Sign-In will not work without Firebase configuration');
+    print('⚠️ Please add google-services.json to android/app/ folder');
+  }
+
   await GetStorage.init();
   
   // Initialize localization service

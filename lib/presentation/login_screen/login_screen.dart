@@ -3,6 +3,7 @@ import 'controller/login_controller.dart';
 import '../../core/app_export.dart';
 import '../../widgets/custom_input_field.dart';
 import '../../widgets/custom_phone_input.dart';
+import '../../widgets/custom_image_view.dart';
 
 class LoginScreen extends GetWidget<LoginController> {
   const LoginScreen({Key? key}) : super(key: key);
@@ -19,6 +20,8 @@ class LoginScreen extends GetWidget<LoginController> {
           image: DecorationImage(
             image: AssetImage(ImageConstant.imgGroupGray90007891x391),
             fit: BoxFit.cover,
+          
+            opacity: 0.3,
           ),
         ),
         child: SafeArea(
@@ -35,6 +38,8 @@ class LoginScreen extends GetWidget<LoginController> {
                   _buildLoginForm(),
                   SizedBox(height: 32.h),
                   _buildLoginButton(),
+                  SizedBox(height: 16.h),
+                  _buildGoogleSignInButton(),
                   SizedBox(height: 16.h),
                   _buildForgotPassword(),
                   SizedBox(height: 100.h),
@@ -139,6 +144,43 @@ class LoginScreen extends GetWidget<LoginController> {
               ),
             ),
           )),
+    );
+  }
+
+  Widget _buildGoogleSignInButton() {
+    return Center(
+      child: GestureDetector(
+        onTap: () => controller.handleGoogleSignIn(),
+        child: Container(
+          width: double.infinity,
+          height: 56.h,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(28.h),
+            border: Border.all(
+              color: Colors.grey.shade300,
+              width: 1,
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Image.asset(
+                'assets/images/google_logo.png',
+                height: 24.h,
+                width: 24.h,
+              ),
+              SizedBox(width: 12.h),
+              Text(
+                'Войти через Google',
+                style: TextStyleHelper.instance.body14Bold2.copyWith(
+                  color: Colors.black87,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

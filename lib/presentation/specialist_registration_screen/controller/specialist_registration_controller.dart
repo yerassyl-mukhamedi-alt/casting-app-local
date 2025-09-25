@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
 import 'dart:math';
 import '../models/specialist_registration_model.dart';
 import '../../../core/app_export.dart';
@@ -40,6 +42,13 @@ class SpecialistRegistrationController extends GetxController {
   RxList<PlatformFile> selectedPortfolio = <PlatformFile>[].obs;
   RxBool isLoading = false.obs;
 
+  // City dropdown variables
+  Rx<String> selectedCityId = ''.obs; // This will store the regionId
+  Rx<String> selectedCityName = ''.obs;
+  Rx<String> actualCityId = ''.obs; // This will store the actual cityId from API
+  RxList<Map<String, dynamic>> cities = <Map<String, dynamic>>[].obs;
+  RxBool isLoadingCities = false.obs;
+
   // Model
   Rx<SpecialistRegistrationModel> model = SpecialistRegistrationModel().obs;
 
@@ -55,6 +64,7 @@ class SpecialistRegistrationController extends GetxController {
     }
     
     _initializeControllers();
+    loadCities();
     if (categoryId.isNotEmpty) {
       fetchCategoryDetails();
     }
@@ -128,6 +138,174 @@ class SpecialistRegistrationController extends GetxController {
     // Split by hyphen and take the last part
     final parts = fullName.split('-');
     return parts.last.trim();
+  }
+
+  Future<void> loadCities() async {
+    try {
+      isLoadingCities.value = true;
+      print('🔄 [SpecialistReg] Fetching Uzbekistan regions...');
+      
+      // Fetch regions with country=UZ filter
+      final result = await _apiClient.getRegions(country: 'UZ');
+      print('🔄 [SpecialistReg] API response: ${result['success']}');
+      
+      if (result['success'] == true && result['data'] != null) {
+        // The API returns data directly, not nested
+        final dynamic responseData = result['data'];
+        List<dynamic> regionsData = [];
+        
+        // Check if it's nested or direct
+        if (responseData is Map && responseData['data'] != null) {
+          regionsData = responseData['data'] as List;
+        } else if (responseData is List) {
+          regionsData = responseData;
+        }
+        
+        if (regionsData.isNotEmpty) {
+          print('🔄 [SpecialistReg] Found ${regionsData.length} regions');
+          
+          // Convert regions to city list (treating regions as cities)
+          List<Map<String, dynamic>> allCities = [];
+          
+          for (var region in regionsData) {
+            String regionName = 'Unknown';
+            
+            if (region['translations'] != null && region['translations'] is List) {
+              final translations = region['translations'] as List;
+              
+              // Try to find Uzbek translation first
+              final uzTranslation = translations.firstWhere(
+                (t) => t['language'] == 'uz',
+                orElse: () => null,
+              );
+              
+              if (uzTranslation != null) {
+                regionName = uzTranslation['name'] ?? 'Unknown';
+              } else {
+                // Fallback to Russian
+                final ruTranslation = translations.firstWhere(
+                  (t) => t['language'] == 'ru',
+                  orElse: () => null,
+                );
+                
+                if (ruTranslation != null) {
+                  regionName = ruTranslation['name'] ?? 'Unknown';
+                } else if (translations.isNotEmpty) {
+                  // Fallback to first available translation
+                  regionName = translations[0]['name'] ?? 'Unknown';
+                }
+              }
+            }
+            
+            allCities.add({
+              'id': region['id']?.toString() ?? '',
+              'name': regionName,
+            });
+          }
+          
+          // Sort cities - Tashkent/Toshkent first, then Samarkand
+          allCities.sort((a, b) {
+            final aName = a['name'].toString().toLowerCase();
+            final bName = b['name'].toString().toLowerCase();
+            
+            if (aName.contains('tashkent') || aName.contains('toshkent') || aName.contains('ташкент')) return -1;
+            if (bName.contains('tashkent') || bName.contains('toshkent') || bName.contains('ташкент')) return 1;
+            if (aName.contains('samarkand') || aName.contains('samarqand') || aName.contains('самарканд')) return -1;
+            if (bName.contains('samarkand') || bName.contains('samarqand') || bName.contains('самарканд')) return 1;
+            return aName.compareTo(bName);
+          });
+          
+          cities.value = allCities;
+          print('✅ [SpecialistReg] Loaded ${cities.length} cities');
+          
+          // Set default city to Tashkent if it's the first in the list
+          if (cities.isNotEmpty && selectedCityId.value.isEmpty) {
+            selectCity(cities.first['id'], cities.first['name']);
+          }
+        } else {
+          print('⚠️ [SpecialistReg] No regions found');
+          _loadFallbackCities();
+        }
+      } else {
+        print('❌ [SpecialistReg] API request failed');
+        _loadFallbackCities();
+      }
+    } catch (e) {
+      print('❌ [SpecialistReg] Error loading cities: $e');
+      _loadFallbackCities();
+    } finally {
+      isLoadingCities.value = false;
+    }
+  }
+  
+  void _loadFallbackCities() {
+    print('🔄 [SpecialistReg] Loading fallback Uzbek cities');
+    cities.value = [
+      {'id': '1', 'name': 'Toshkent'},
+      {'id': '2', 'name': 'Samarqand'},
+      {'id': '3', 'name': 'Buxoro'},
+      {'id': '4', 'name': 'Xiva'},
+      {'id': '5', 'name': 'Andijon'},
+      {'id': '6', 'name': 'Namangan'},
+      {'id': '7', 'name': 'Farg\'ona'},
+      {'id': '8', 'name': 'Qarshi'},
+      {'id': '9', 'name': 'Guliston'},
+      {'id': '10', 'name': 'Termiz'},
+      {'id': '11', 'name': 'Navoiy'},
+      {'id': '12', 'name': 'Jizzax'},
+      {'id': '13', 'name': 'Nukus'},
+      {'id': '14', 'name': 'Urganch'},
+    ];
+    
+    // Set default to Tashkent
+    if (cities.isNotEmpty && selectedCityId.value.isEmpty) {
+      selectCity(cities.first['id'], cities.first['name']);
+    }
+  }
+
+  void selectCity(String regionId, String regionName) {
+    // For Uzbekistan, we need to fetch the associated cityId for the region
+    selectedCityId.value = regionId; // Store regionId
+    selectedCityName.value = regionName;
+    locationController.text = regionName;
+    
+    // Fetch the actual cityId for this region
+    _fetchCityForRegion(regionId);
+  }
+  
+  Future<void> _fetchCityForRegion(String regionId) async {
+    try {
+      print('🔄 [SpecialistReg] Fetching city for region: $regionId');
+      
+      // Fetch cities for this specific region
+      final uri = Uri.parse('${ApiClient.baseUrl}/cities').replace(
+        queryParameters: {'regionId': regionId}
+      );
+      
+      final response = await http.get(uri, headers: _apiClient.headers);
+      
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        
+        if (data['data'] != null && data['data'] is List && (data['data'] as List).isNotEmpty) {
+          final city = data['data'][0]; // Get the first (and only) city for UZ region
+          final cityId = city['id']?.toString() ?? '';
+          
+          // Update the actual cityId
+          actualCityId.value = cityId;
+          print('✅ [SpecialistReg] Found cityId: $cityId for region: $regionId');
+        } else {
+          print('⚠️ [SpecialistReg] No city found for region: $regionId');
+          actualCityId.value = '';
+        }
+      } else {
+        print('❌ [SpecialistReg] Failed to fetch city for region');
+        actualCityId.value = '';
+      }
+    } catch (e) {
+      print('❌ [SpecialistReg] Error fetching city: $e');
+      actualCityId.value = '';
+    }
   }
 
   void _initializeControllers() {
@@ -240,6 +418,8 @@ class SpecialistRegistrationController extends GetxController {
         "address": locationController.text.isNotEmpty 
             ? locationController.text 
             : "Location not specified",
+        // For Uzbekistan: only send cityId (not regionId)
+        "cityId": actualCityId.value.isNotEmpty ? actualCityId.value : null,
         
         // Category IDs - now dynamically selected
         "categoryId": categoryId.isNotEmpty ? categoryId : "a1e40093-b065-48e3-8a25-b673e3739e6d",
@@ -318,8 +498,8 @@ class SpecialistRegistrationController extends GetxController {
           duration: Duration(seconds: 3),
         );
 
-        // Navigate to main page after success
-        Get.offAllNamed(AppRoutes.mainPageScreen);
+        // Navigate to home screen after success
+        Get.offAllNamed(AppRoutes.homeScreen);
       } else {
         Get.snackbar(
           'Ошибка',
@@ -342,58 +522,6 @@ class SpecialistRegistrationController extends GetxController {
     }
   }
 
-  void autofillDebugData() {
-    final random = Random();
-    
-    // Random names and data
-    final firstNames = ['Александр', 'Дмитрий', 'Максим', 'Артем', 'Иван', 'Анна', 'Мария', 'Елена', 'Ольга', 'Татьяна'];
-    final lastNames = ['Иванов', 'Петров', 'Сидоров', 'Козлов', 'Васильев', 'Иванова', 'Петрова', 'Сидорова', 'Козлова', 'Васильева'];
-    final patronymics = ['Александрович', 'Дмитриевич', 'Максимович', 'Артемович', 'Иванович', 'Александровна', 'Дмитриевна', 'Максимовна', 'Артемовна', 'Ивановна'];
-    final cities = ['Ташкент', 'Самарканд', 'Бухара', 'Андижан', 'Наманган', 'Фергана', 'Нукус', 'Карши', 'Термез', 'Коканд'];
-    final genders = ['Мужской', 'Женский'];
-    final activityTypes = ['actor', 'model', 'dancer', 'singer', 'presenter'];
-    final languages = ['узбекский', 'русский', 'английский'];
-    
-    // Fill text controllers
-    firstNameController.text = firstNames[random.nextInt(firstNames.length)];
-    lastNameController.text = lastNames[random.nextInt(lastNames.length)];
-    patronymicController.text = patronymics[random.nextInt(patronymics.length)];
-    genderController.text = genders[random.nextInt(genders.length)];
-    birthDateController.text = '${random.nextInt(28) + 1}.${random.nextInt(12) + 1}.${1980 + random.nextInt(25)}';
-    locationController.text = cities[random.nextInt(cities.length)];
-    phoneController.text = '+998${90 + random.nextInt(9)}${random.nextInt(9000000) + 1000000}';
-    emailController.text = '${firstNameController.text.toLowerCase()}.${lastNameController.text.toLowerCase()}@example.com';
-    instagramController.text = '@${firstNameController.text.toLowerCase()}_${lastNameController.text.toLowerCase()}';
-    tiktokController.text = '@${firstNameController.text.toLowerCase()}_tiktok';
-    otherLanguagesController.text = 'Французский, Немецкий, Турецкий';
-    workExperienceController.text = '${random.nextInt(15) + 1} лет опыта работы в области ${activityTypes[random.nextInt(activityTypes.length)]}';
-    skillsController.text = 'Актерское мастерство, Импровизация, Работа с камерой, Сценическая речь';
-    aboutController.text = 'Профессиональный специалист с большим опытом работы. Ответственный подход к делу, креативность и готовность к новым вызовам. Работал над различными проектами и имею обширное портфолио.';
-    
-    // Set random selections using setter method
-    setActivityType(activityTypes[random.nextInt(activityTypes.length)]);
-    
-    // Randomly select languages
-    selectedLanguages.clear();
-    for (String language in languages) {
-      if (random.nextBool()) {
-        selectedLanguages.add(language);
-      }
-    }
-    // Ensure at least one language is selected
-    if (selectedLanguages.isEmpty) {
-      selectedLanguages.add(languages[random.nextInt(languages.length)]);
-    }
-    
-    Get.snackbar(
-      'Debug',
-      'Форма заполнена тестовыми данными',
-      snackPosition: SnackPosition.TOP,
-      backgroundColor: Colors.orange[600],
-      colorText: Colors.white,
-      duration: Duration(seconds: 2),
-    );
-  }
 
   @override
   void onClose() {
