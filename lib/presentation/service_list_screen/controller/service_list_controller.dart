@@ -183,12 +183,12 @@ class ServiceListController extends GetxController {
     if (price is String) {
       final parsedPrice = int.tryParse(price);
       if (parsedPrice != null) {
-        return 'от ${parsedPrice.toString()} UZS';
+        return 'от ${parsedPrice.toString()} тенге';
       }
       return price;
     }
     if (price is int) {
-      return 'от ${price.toString()} UZS';
+      return 'от ${price.toString()} тенге';
     }
     return price.toString();
   }
@@ -242,9 +242,9 @@ class ServiceListController extends GetxController {
       ServiceCardModel(
           id: '1'.obs,
           name: 'Пример Примеров'.obs,
-          price: 'от 3 000 000 UZS'.obs,
+          price: 'от 3 000 000 тенге'.obs,
           experience: 'Опыт: 4 года'.obs,
-          location: 'Ташкент / Киноактёр'.obs,
+          location: 'Алматы / Киноактёр'.obs,
           rating: '3.4'.obs,
           reviews: '( 11.3K Reviews )'.obs,
           imagePath: ImageConstant.imgMask.obs,
@@ -341,20 +341,20 @@ class ServiceListController extends GetxController {
       isLoadingCities.value = true;
       print('🔍 [ServiceList] Starting to fetch cities...');
 
-      // Fetch regions with country=UZ filter
-      final result = await apiClient.getRegions(country: 'UZ');
+      // Fetch regions with country=KZ filter
+      final result = await apiClient.getRegions(country: 'KZ');
       print('🔍 [ServiceList] Regions API result: $result');
-      
+
       if (result['success'] == true && result['data'] != null) {
         final dynamic responseData = result['data'];
         List<dynamic> regionsData = [];
-        
+
         if (responseData is Map && responseData['data'] != null) {
           regionsData = responseData['data'] as List;
         } else if (responseData is List) {
           regionsData = responseData;
         }
-        
+
         if (regionsData.isNotEmpty) {
           print('🔍 [ServiceList] Found ${regionsData.length} regions');
           print('🔍 [ServiceList] First region data: ${regionsData.first}');
@@ -362,21 +362,21 @@ class ServiceListController extends GetxController {
           // Convert regions to CityModel list
           cities.value = regionsData.map((region) {
             String regionName = 'Unknown';
-            
+
             if (region['translations'] != null && region['translations'] is List) {
               final translations = region['translations'] as List;
-              
-              // Try to find Uzbek translation first
-              final uzTranslation = translations.firstWhere(
-                (t) => t['language'] == 'uz',
+
+              // Try to find Russian translation first
+              final ruTranslation = translations.firstWhere(
+                (t) => t['language'] == 'ru',
                 orElse: () => null,
               );
-              
-              if (uzTranslation != null) {
-                regionName = uzTranslation['name'] ?? 'Unknown';
+
+              if (ruTranslation != null) {
+                regionName = ruTranslation['name'] ?? 'Unknown';
               } else {
-                // Fallback to Russian or first available
-                final ruTranslation = translations.firstWhere(
+                // Fallback to Uzbek or first available
+                final uzTranslation = translations.firstWhere(
                   (t) => t['language'] == 'ru',
                   orElse: () => translations.isNotEmpty ? translations[0] : null,
                 );
@@ -397,15 +397,17 @@ class ServiceListController extends GetxController {
             print('🔍 [ServiceList] City: ${city.name} (ID: ${city.id})');
           }
 
-          // Sort cities - Tashkent first, then Samarkand
+          // Sort cities - Almaty first, then Astana, then Shymkent
           cities.sort((a, b) {
             final aName = a.name.toLowerCase();
             final bName = b.name.toLowerCase();
-            
-            if (aName.contains('tashkent') || aName.contains('toshkent')) return -1;
-            if (bName.contains('tashkent') || bName.contains('toshkent')) return 1;
-            if (aName.contains('samarkand') || aName.contains('samarqand')) return -1;
-            if (bName.contains('samarkand') || bName.contains('samarqand')) return 1;
+
+            if (aName.contains('almaty') || aName.contains('алматы')) return -1;
+            if (bName.contains('almaty') || bName.contains('алматы')) return 1;
+            if (aName.contains('astana') || aName.contains('астана')) return -1;
+            if (bName.contains('astana') || bName.contains('астана')) return 1;
+            if (aName.contains('shymkent') || aName.contains('шымкент')) return -1;
+            if (bName.contains('shymkent') || bName.contains('шымкент')) return 1;
             return a.name.compareTo(b.name);
           });
           
@@ -429,29 +431,28 @@ class ServiceListController extends GetxController {
   }
 
   void _loadFallbackCities() {
-    print('🔄 [ServiceList] Loading cities from database IDs');
-    // Real city IDs from database
+    print('🔄 [ServiceList] Loading Kazakhstan fallback cities');
     cities.value = [
-      CityModel(id: '622aa3a8-8134-4243-9a3e-a1bc3b27eed7', name: 'Ташкент'),
-      CityModel(id: '339b9c08-c1ec-4152-94fe-6e21b932a6f9', name: 'Андижан'),
-      CityModel(id: '557ad9ec-fe4f-4449-92e0-52a1da90b147', name: 'Бухара'),
-      CityModel(id: 'afa07db2-5e4f-4864-92b4-078cd6d16835', name: 'Джизак'),
-      CityModel(id: '9d768cfa-7f43-4c1a-8ade-6673ddb5f5fb', name: 'Кашкадарья'),
-      CityModel(id: 'b4ac9ad4-b9b1-433c-90cd-a911af4e103a', name: 'Навои'),
-      CityModel(id: 'b0ecbb55-1e90-4143-a06a-800e1c3734f1', name: 'Наманган'),
-      CityModel(id: '6eaeb241-e953-4d67-8a83-5663c78f727e', name: 'Самарканд'),
-      CityModel(id: '8ec6bf2f-dcbe-43e8-aec4-736d9d763f90', name: 'Сурхандарья'),
-      CityModel(id: 'a79f0649-7208-4fd7-8c44-b02d593c7fc1', name: 'Сырдарья'),
-      CityModel(id: '3fc763e9-1702-4802-943c-9f8fdb84def8', name: 'Ташкентская обл.'),
-      CityModel(id: 'a84fdee2-c7f0-43df-a62f-d1ed12d79b18', name: 'Фергана'),
-      CityModel(id: '2b2484c0-c21d-434d-9988-d9f863470cf4', name: 'Хорезм'),
-      CityModel(id: 'c32552a3-987f-4c09-9961-63428df54dc9', name: 'Каракалпакстан'),
+      CityModel(id: 'Almaty', name: 'Алматы'),
+      CityModel(id: 'Astana', name: 'Астана'),
+      CityModel(id: 'Shymkent', name: 'Шымкент'),
+      CityModel(id: 'Karaganda', name: 'Караганда'),
+      CityModel(id: 'Aktobe', name: 'Актобе'),
+      CityModel(id: 'Taraz', name: 'Тараз'),
+      CityModel(id: 'Pavlodar', name: 'Павлодар'),
+      CityModel(id: 'Ust-Kamenogorsk', name: 'Усть-Каменогорск'),
+      CityModel(id: 'Semey', name: 'Семей'),
+      CityModel(id: 'Atyrau', name: 'Атырау'),
+      CityModel(id: 'Kostanay', name: 'Костанай'),
+      CityModel(id: 'Kyzylorda', name: 'Кызылорда'),
+      CityModel(id: 'Oral', name: 'Уральск'),
+      CityModel(id: 'Petropavlovsk', name: 'Петропавловск'),
+      CityModel(id: 'Aktau', name: 'Актау'),
+      CityModel(id: 'Temirtau', name: 'Темиртау'),
+      CityModel(id: 'Turkestan', name: 'Туркестан'),
     ];
 
-    print('✅ [ServiceList] Loaded ${cities.length} cities from database');
-    for (var city in cities) {
-      print('   🏙️ ${city.name} - ${city.id}');
-    }
+    print('✅ [ServiceList] Loaded ${cities.length} fallback cities');
   }
   
   void toggleCityDropdown() {

@@ -345,53 +345,53 @@ class CastingServiceRegistrationController extends GetxController {
   Future<void> loadCities() async {
     try {
       isLoadingCities.value = true;
-      print('🔄 [ServiceReg] Fetching Uzbekistan regions...');
-      
-      // Fetch regions with country=UZ filter
-      final result = await _apiClient.getRegions(country: 'UZ');
+      print('🔄 [ServiceReg] Fetching Kazakhstan regions...');
+
+      // Fetch regions with country=KZ filter
+      final result = await _apiClient.getRegions(country: 'KZ');
       print('🔄 [ServiceReg] API response: ${result['success']}');
-      
+
       if (result['success'] == true && result['data'] != null) {
         // The API returns data directly, not nested
         final dynamic responseData = result['data'];
         List<dynamic> regionsData = [];
-        
+
         // Check if it's nested or direct
         if (responseData is Map && responseData['data'] != null) {
           regionsData = responseData['data'] as List;
         } else if (responseData is List) {
           regionsData = responseData;
         }
-        
+
         if (regionsData.isNotEmpty) {
           print('🔄 [ServiceReg] Found ${regionsData.length} regions');
-          
+
           // Convert regions to city list (treating regions as cities)
           List<Map<String, dynamic>> allCities = [];
-          
+
           for (var region in regionsData) {
             String regionName = 'Unknown';
-            
+
             if (region['translations'] != null && region['translations'] is List) {
               final translations = region['translations'] as List;
-              
-              // Try to find Uzbek translation first
-              final uzTranslation = translations.firstWhere(
-                (t) => t['language'] == 'uz',
+
+              // Try to find Russian translation first
+              final ruTranslation = translations.firstWhere(
+                (t) => t['language'] == 'ru',
                 orElse: () => null,
               );
-              
-              if (uzTranslation != null) {
-                regionName = uzTranslation['name'] ?? 'Unknown';
+
+              if (ruTranslation != null) {
+                regionName = ruTranslation['name'] ?? 'Unknown';
               } else {
-                // Fallback to Russian
-                final ruTranslation = translations.firstWhere(
-                  (t) => t['language'] == 'ru',
+                // Fallback to Uzbek
+                final uzTranslation = translations.firstWhere(
+                  (t) => t['language'] == 'uz',
                   orElse: () => null,
                 );
-                
-                if (ruTranslation != null) {
-                  regionName = ruTranslation['name'] ?? 'Unknown';
+
+                if (uzTranslation != null) {
+                  regionName = uzTranslation['name'] ?? 'Unknown';
                 } else if (translations.isNotEmpty) {
                   // Fallback to first available translation
                   regionName = translations[0]['name'] ?? 'Unknown';
@@ -405,22 +405,24 @@ class CastingServiceRegistrationController extends GetxController {
             });
           }
           
-          // Sort cities - Tashkent/Toshkent first, then Samarkand
+          // Sort cities - Almaty first, then Astana, then Shymkent
           allCities.sort((a, b) {
             final aName = a['name'].toString().toLowerCase();
             final bName = b['name'].toString().toLowerCase();
-            
-            if (aName.contains('tashkent') || aName.contains('toshkent') || aName.contains('ташкент')) return -1;
-            if (bName.contains('tashkent') || bName.contains('toshkent') || bName.contains('ташкент')) return 1;
-            if (aName.contains('samarkand') || aName.contains('samarqand') || aName.contains('самарканд')) return -1;
-            if (bName.contains('samarkand') || bName.contains('samarqand') || bName.contains('самарканд')) return 1;
+
+            if (aName.contains('almaty') || aName.contains('алматы')) return -1;
+            if (bName.contains('almaty') || bName.contains('алматы')) return 1;
+            if (aName.contains('astana') || aName.contains('астана')) return -1;
+            if (bName.contains('astana') || bName.contains('астана')) return 1;
+            if (aName.contains('shymkent') || aName.contains('шымкент')) return -1;
+            if (bName.contains('shymkent') || bName.contains('шымкент')) return 1;
             return aName.compareTo(bName);
           });
-          
+
           cities.value = allCities;
           print('✅ [ServiceReg] Loaded ${cities.length} cities');
-          
-          // Set default city to Tashkent if it's the first in the list
+
+          // Set default city to Almaty if it's the first in the list
           if (cities.isNotEmpty && selectedCityId.value.isEmpty) {
             // Use await since selectCity is now async
             selectCity(cities.first['id'], cities.first['name']).then((_) {
@@ -444,32 +446,35 @@ class CastingServiceRegistrationController extends GetxController {
   }
   
   void _loadFallbackCities() {
-    print('🔄 [ServiceReg] Loading fallback Uzbek cities');
+    print('🔄 [ServiceReg] Loading fallback Kazakhstan cities');
     cities.value = [
-      {'id': '1', 'name': 'Toshkent'},
-      {'id': '2', 'name': 'Samarqand'},
-      {'id': '3', 'name': 'Buxoro'},
-      {'id': '4', 'name': 'Xiva'},
-      {'id': '5', 'name': 'Andijon'},
-      {'id': '6', 'name': 'Namangan'},
-      {'id': '7', 'name': 'Farg\'ona'},
-      {'id': '8', 'name': 'Qarshi'},
-      {'id': '9', 'name': 'Guliston'},
-      {'id': '10', 'name': 'Termiz'},
-      {'id': '11', 'name': 'Navoiy'},
-      {'id': '12', 'name': 'Jizzax'},
-      {'id': '13', 'name': 'Nukus'},
-      {'id': '14', 'name': 'Urganch'},
+      {'id': 'Almaty', 'name': 'Алматы'},
+      {'id': 'Astana', 'name': 'Астана'},
+      {'id': 'Shymkent', 'name': 'Шымкент'},
+      {'id': 'Karaganda', 'name': 'Караганда'},
+      {'id': 'Aktobe', 'name': 'Актобе'},
+      {'id': 'Taraz', 'name': 'Тараз'},
+      {'id': 'Pavlodar', 'name': 'Павлодар'},
+      {'id': 'Ust-Kamenogorsk', 'name': 'Усть-Каменогорск'},
+      {'id': 'Semey', 'name': 'Семей'},
+      {'id': 'Atyrau', 'name': 'Атырау'},
+      {'id': 'Kostanay', 'name': 'Костанай'},
+      {'id': 'Kyzylorda', 'name': 'Кызылорда'},
+      {'id': 'Oral', 'name': 'Уральск'},
+      {'id': 'Petropavlovsk', 'name': 'Петропавловск'},
+      {'id': 'Aktau', 'name': 'Актау'},
+      {'id': 'Temirtau', 'name': 'Темиртау'},
+      {'id': 'Turkestan', 'name': 'Туркестан'},
     ];
-    
-    // Set default to Tashkent
+
+    // Set default to Almaty
     if (cities.isNotEmpty && selectedCityId.value.isEmpty) {
       selectCity(cities.first['id'], cities.first['name']);
     }
   }
 
   Future<void> selectCity(String regionId, String regionName) async {
-    // For Uzbekistan, we need to fetch the associated cityId for the region
+    // For Kazakhstan, store the regionId
     selectedCityId.value = regionId; // Store regionId temporarily
     selectedCityName.value = regionName;
     locationController.text = regionName;

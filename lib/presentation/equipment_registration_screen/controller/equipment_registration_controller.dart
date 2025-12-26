@@ -145,7 +145,7 @@ class EquipmentRegistrationController extends GetxController {
   Future<void> loadCities() async {
     try {
       isLoadingCities.value = true;
-      final result = await _apiClient.getRegions(country: 'UZ');
+      final result = await _apiClient.getRegions(country: 'KZ');
       
       if (result['success'] == true) {
         final data = result['data'];

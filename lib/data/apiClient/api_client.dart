@@ -59,10 +59,10 @@ class ApiClient {
   // Get current language for API calls
   String get currentLanguage {
     try {
-      // Try to get from storage first, fallback to 'uz'
-      return storage.read('selected_language') ?? 'uz';
+      // Try to get from storage first, fallback to 'ru'
+      return storage.read('selected_language') ?? 'ru';
     } catch (e) {
-      return 'uz'; // fallback to Uzbek
+      return 'ru'; // fallback to Russian
     }
   }
   

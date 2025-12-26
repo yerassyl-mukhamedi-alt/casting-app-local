@@ -207,7 +207,7 @@ class HomeScreen extends StatelessWidget {
                           controller: controller.searchController,
                           onChanged: (value) => controller.onSearchChanged(value),
                           decoration: InputDecoration(
-                            hintText: 'Qidirish...',
+                            hintText: tr('search_hint'),
                             hintStyle: TextStyleHelper.instance.body14,
                             border: InputBorder.none,
                             contentPadding: EdgeInsets.symmetric(horizontal: 16.h),
@@ -269,7 +269,7 @@ class HomeScreen extends StatelessWidget {
                       Obx(() => ConstrainedBox(
                         constraints: BoxConstraints(maxWidth: 80.h),
                         child: Text(
-                          controller.selectedCity.value?.name ?? 'Toshkent',
+                          controller.selectedCity.value?.name ?? 'Алматы',
                           style: TextStyleHelper.instance.body12.copyWith(
                             color: appTheme.blackCustom,
                           ),
@@ -393,7 +393,7 @@ class HomeScreen extends StatelessWidget {
                                               ),
                                               if (result['type'] == 'service' && result['price'] != null)
                                                 Text(
-                                                  '${result['price']} сум',
+                                                  '${result['price']} тенге',
                                                   style: TextStyleHelper.instance.body12.copyWith(
                                                     color: appTheme.colorFF8080,
                                                   ),
@@ -659,11 +659,11 @@ class HomeScreen extends StatelessWidget {
                         Text(tr('loading') + '...'),
                       ],
                     )
-                  : Text('Xizmatlarni yuklash (GET /api/services)'),
+                  : Text('Загрузить услуги (GET /api/services)'),
             )),
             SizedBox(height: 16.h),
             Text(
-              'Javob:',
+              'Ответ:',
               style: TextStyleHelper.instance.body14Bold.copyWith(
                 color: appTheme.whiteCustom,
               ),
@@ -684,8 +684,8 @@ class HomeScreen extends StatelessWidget {
                 physics: AlwaysScrollableScrollPhysics(),
                 padding: EdgeInsets.all(12.h),
                 child: SelectableText(
-                  controller.apiResponse.value.isEmpty 
-                      ? 'Xizmatlarni yuklash uchun tugmani bosing...' 
+                  controller.apiResponse.value.isEmpty
+                      ? 'Нажмите кнопку для загрузки услуг...'
                       : controller.apiResponse.value,
                   style: TextStyleHelper.instance.body12.copyWith(
                     color: controller.apiResponse.value.startsWith('Error:')
@@ -923,7 +923,7 @@ class HomeScreen extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      "${service.price.toStringAsFixed(0)} сум",
+                      "${service.price.toStringAsFixed(0)} тенге",
                       style: TextStyle(
                         fontSize: 16.fSize,
                         fontWeight: FontWeight.bold,

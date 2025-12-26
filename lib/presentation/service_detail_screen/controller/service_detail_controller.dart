@@ -479,7 +479,7 @@ class ServiceDetailController extends GetxController {
   String get formattedPrice {
     final price = serviceDetail['price'] ?? 0;
     final numericPrice = price is String ? (int.tryParse(price) ?? 0) : price;
-    return 'от $numericPrice сум';
+    return 'от $numericPrice тенге';
   }
   
   String get serviceAddress => serviceDetail['address'] ?? '';

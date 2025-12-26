@@ -49,7 +49,7 @@ class HomeController extends GetxController {
   
   // Location functionality
   RxList<dynamic> locations = <dynamic>[].obs;
-  RxString selectedLocation = 'Toshkent sh.'.obs;
+  RxString selectedLocation = 'Алматы'.obs;
   RxString selectedLocationId = ''.obs; // Store the city ID
   RxBool isLoadingLocations = false.obs;
   RxBool showLocationDropdown = false.obs;
@@ -189,13 +189,13 @@ class HomeController extends GetxController {
           return OfferModel(
             id: serviceId.obs,
             title: (service['title'] ?? '').toString().obs,
-            price: '${service['price'] ?? 0} UZS dan/Smena'.obs,
+            price: '${service['price'] ?? 0} тенге/смена'.obs,
             subtitle: (service['description'] ?? '').toString().length > 50 
                 ? '${(service['description'] ?? '').toString().substring(0, 50)}...'.obs
                 : (service['description'] ?? '').toString().obs,
-            location: (service['author'] ?? 'shahar: noma\'lum').toString().obs,
+            location: (service['author'] ?? 'город: неизвестен').toString().obs,
             rating: rating.obs,
-            reviewCount: '$reviewCount Sharhlar'.obs,
+            reviewCount: '$reviewCount отзывов'.obs,
             imagePath: imageUrl.obs,
             isFavorite: userFavorites.contains(serviceId).obs,
             promotionLevel: promotionLevel?.obs,
@@ -204,17 +204,17 @@ class HomeController extends GetxController {
         
         // If no services, show default message
         if (offers.isEmpty) {
-          servicesError.value = 'Mavjud xizmatlar yo\'q';
+          servicesError.value = 'Нет доступных услуг';
         }
       } else {
         print('❌ [HomeController] API Error: ${result['error']}');
-        servicesError.value = result['error'] ?? 'Xizmatlarni yuklashda xatolik';
+        servicesError.value = result['error'] ?? 'Ошибка загрузки услуг';
         // Keep some default data for demo purposes
         _loadDefaultServices();
       }
     } catch (e) {
       print('❌ [HomeController] Exception fetching services: $e');
-      servicesError.value = 'Xizmatlarni yuklashda xatolik';
+      servicesError.value = 'Ошибка загрузки услуг';
       // Load default services as fallback
       _loadDefaultServices();
     } finally {
@@ -225,18 +225,18 @@ class HomeController extends GetxController {
   void _loadDefaultServices() {
     // Check if it's an auth error
     if (servicesError.value.contains('Unauthorized') || servicesError.value.contains('Token missing')) {
-      servicesError.value = 'Xizmatlarni ko\'rish uchun tizimga kiring';
+      servicesError.value = 'Войдите, чтобы просмотреть услуги';
       offers.value = [];
     } else {
       offers.value = [
         OfferModel(
             id: 'demo1'.obs,
-            title: 'Xizmat mavjud emas'.obs,
+            title: 'Услуга недоступна'.obs,
             price: '—'.obs,
-            subtitle: 'Serverga ulanishni tekshiring'.obs,
+            subtitle: 'Проверьте подключение к серверу'.obs,
             location: '—'.obs,
             rating: 0.0.obs,
-            reviewCount: '0 Sharhlar'.obs,
+            reviewCount: '0 отзывов'.obs,
             imagePath: ImageConstant.imgMask.obs,
             isFavorite: false.obs),
       ];
@@ -279,16 +279,16 @@ class HomeController extends GetxController {
         
         // If no advices, show default message
         if (articles.isEmpty) {
-          advicesError.value = 'Mavjud maslahatlar yo\'q';
+          advicesError.value = 'Нет доступных советов';
         }
       } else {
         print('❌ [HomeController] Advices API Error: ${result['error']}');
-        advicesError.value = result['error'] ?? 'Maslahatlarni yuklashda xatolik';
+        advicesError.value = result['error'] ?? 'Ошибка загрузки советов';
         articles.value = []; // Clear any existing data
       }
     } catch (e) {
       print('❌ [HomeController] Exception fetching advices: $e');
-      advicesError.value = 'Maslahatlarni yuklashda xatolik';
+      advicesError.value = 'Ошибка загрузки советов';
       articles.value = [];
     } finally {
       isLoadingAdvices.value = false;
@@ -475,19 +475,23 @@ class HomeController extends GetxController {
     // 2. Try translations object with language codes
     if (category['translations'] != null && category['translations'] is Map) {
       final translations = category['translations'] as Map;
-      // Try Uzbek first
-      if (translations['uz'] != null) {
-        print('✅ [Category] Found Uzbek translation: ${translations['uz']}');
-        return translations['uz'];
-      }
-      // Fallback to Russian
+      // Try Russian first
       if (translations['ru'] != null) {
         print('✅ [Category] Found Russian translation: ${translations['ru']}');
         return translations['ru'];
       }
+      // Fallback to Uzbek
+      if (translations['uz'] != null) {
+        print('✅ [Category] Found Uzbek translation: ${translations['uz']}');
+        return translations['uz'];
+      }
     }
-    
-    // 3. Try nameUz field directly
+
+    // 3. Try nameRu field first, then nameUz
+    if (category['nameRu'] != null) {
+      print('✅ [Category] Found nameRu field: ${category['nameRu']}');
+      return category['nameRu'];
+    }
     if (category['nameUz'] != null) {
       print('✅ [Category] Found nameUz field: ${category['nameUz']}');
       return category['nameUz'];
@@ -571,8 +575,8 @@ class HomeController extends GetxController {
             offers.refresh();
             
             Get.snackbar(
-              'Bildirishnoma',
-              'Mahalliy xotirada sevimlilardan o\'chirildi (server hali tayyorlanmoqda)',
+              'Уведомление',
+              'Удалено из локального избранного (сервер в разработке)',
               backgroundColor: Colors.orange,
               colorText: Colors.white,
               duration: Duration(seconds: 3),
@@ -580,8 +584,8 @@ class HomeController extends GetxController {
           } else {
             // Show error message to user
             Get.snackbar(
-              'Xatolik',
-              'Sevimlilardan o\'chirishda xatolik: ${result['error']}',
+              'Ошибка',
+              'Ошибка удаления из избранного: ${result['error']}',
               backgroundColor: Colors.red,
               colorText: Colors.white,
             );
@@ -595,28 +599,28 @@ class HomeController extends GetxController {
           offer.isFavorite!.value = true;
           offers.refresh();
           print('✅ [HomeController] Added to favorites: $serviceId');
-          
+
           // Show success message
           Get.snackbar(
-            'Muvaffaqiyat',
-            'Sevimlilarga qo\'shildi',
+            'Успешно',
+            'Добавлено в избранное',
             backgroundColor: Colors.green,
             colorText: Colors.white,
             duration: Duration(seconds: 2),
           );
         } else {
           print('❌ [HomeController] Failed to add to favorites: ${result['error']}');
-          
+
           // If favorites feature is not implemented, use local storage only
-          if (result['error'].toString().contains('not implemented') || 
+          if (result['error'].toString().contains('not implemented') ||
               result['error'].toString().contains('not available')) {
             userFavorites.add(serviceId);
             offer.isFavorite!.value = true;
             offers.refresh();
-            
+
             Get.snackbar(
-              'Bildirishnoma',
-              'Mahalliy xotirada sevimlilarga qo\'shildi (server hali tayyorlanmoqda)',
+              'Уведомление',
+              'Добавлено в локальное избранное (сервер в разработке)',
               backgroundColor: Colors.orange,
               colorText: Colors.white,
               duration: Duration(seconds: 3),
@@ -624,8 +628,8 @@ class HomeController extends GetxController {
           } else {
             // Show error message to user
             Get.snackbar(
-              'Xatolik',
-              'Sevimlilarga qo\'shishda xatolik: ${result['error']}',
+              'Ошибка',
+              'Ошибка добавления в избранное: ${result['error']}',
               backgroundColor: Colors.red,
               colorText: Colors.white,
             );
@@ -635,8 +639,8 @@ class HomeController extends GetxController {
     } catch (e) {
       print('❌ [HomeController] Exception toggling favorite: $e');
       Get.snackbar(
-        'Xatolik',
-        'Kutilmagan xatolik: ${e.toString()}',
+        'Ошибка',
+        'Неожиданная ошибка: ${e.toString()}',
         backgroundColor: Colors.red,
         colorText: Colors.white,
       );
@@ -662,10 +666,20 @@ class HomeController extends GetxController {
       
       if (result['success'] == true) {
         final data = result['data'];
-        final bannersList = data['banners'] as List<dynamic>? ?? [];
+
+        // Handle different response formats:
+        // 1. Direct array: [...]
+        // 2. Wrapped in object: { banners: [...] }
+        List<dynamic> bannersList = [];
+        if (data is List) {
+          bannersList = data;
+        } else if (data is Map) {
+          bannersList = data['banners'] as List<dynamic>? ?? [];
+        }
+
         print('✅ [HomeController] Found ${bannersList.length} banners');
         print('📋 [HomeController] Banner data: ${jsonEncode(bannersList)}');
-        
+
         // Convert API response to BannerModel instances
         banners.value = bannersList.map((banner) {
           print('🔄 [HomeController] Processing banner: ${banner['title']}');
@@ -679,17 +693,17 @@ class HomeController extends GetxController {
         
         // If no banners, set empty message
         if (banners.isEmpty) {
-          bannersError.value = 'Mavjud bannerlar yo\'q';
+          bannersError.value = 'Нет доступных баннеров';
         }
       } else {
         print('❌ [HomeController] Banners API Error: ${result['error']}');
-        bannersError.value = result['error'] ?? 'Bannerlarni yuklashda xatolik';
+        bannersError.value = result['error'] ?? 'Ошибка загрузки баннеров';
         banners.value = []; // Clear any existing data
       }
     } catch (e, stackTrace) {
       print('❌ [HomeController] Exception fetching banners: $e');
       print('📍 [HomeController] Stack trace: $stackTrace');
-      bannersError.value = 'Bannerlarni yuklashda xatolik: ${e.toString()}';
+      bannersError.value = 'Ошибка загрузки баннеров: ${e.toString()}';
       banners.value = [];
     } finally {
       isLoadingBanners.value = false;
@@ -842,7 +856,7 @@ class HomeController extends GetxController {
       isLoadingLocations.value = true;
       
       // Fetch only Uzbekistan regions
-      final response = await _apiClient.getRegions(country: 'UZ');
+      final response = await _apiClient.getRegions(country: 'KZ');
       
       print('📍 [Locations] API Response success: ${response['success']}');
       print('📍 [Locations] API Response has data: ${response['data'] != null}');
@@ -997,8 +1011,8 @@ class HomeController extends GetxController {
       print('🔄 [Cities] Fetching Uzbekistan regions...');
       isLoadingLocations.value = true;
       
-      // Fetch regions with country=UZ filter
-      final result = await _apiClient.getRegions(country: 'UZ');
+      // Fetch regions with country=KZ filter
+      final result = await _apiClient.getRegions(country: 'KZ');
       print('🔄 [Cities] API response: ${result['success']}');
       
       if (result['success'] == true && result['data'] != null) {
@@ -1018,29 +1032,29 @@ class HomeController extends GetxController {
           
           // Convert regions to CityModel list (treating regions as cities for simplicity)
           cities.value = regionsData.map((region) {
-            // Get the name in the current language (uz preferred, then ru, then en)
+            // Get the name in the current language (ru preferred, then uz, then en)
             String regionName = 'Unknown';
-            
+
             if (region['translations'] != null && region['translations'] is List) {
               final translations = region['translations'] as List;
-              
-              // Try to find Uzbek translation first
-              final uzTranslation = translations.firstWhere(
-                (t) => t['language'] == 'uz',
+
+              // Try to find Russian translation first
+              final ruTranslation = translations.firstWhere(
+                (t) => t['language'] == 'ru',
                 orElse: () => null,
               );
-              
-              if (uzTranslation != null) {
-                regionName = uzTranslation['name'] ?? 'Unknown';
+
+              if (ruTranslation != null) {
+                regionName = ruTranslation['name'] ?? 'Unknown';
               } else {
-                // Fallback to Russian
-                final ruTranslation = translations.firstWhere(
-                  (t) => t['language'] == 'ru',
+                // Fallback to Uzbek
+                final uzTranslation = translations.firstWhere(
+                  (t) => t['language'] == 'uz',
                   orElse: () => null,
                 );
-                
-                if (ruTranslation != null) {
-                  regionName = ruTranslation['name'] ?? 'Unknown';
+
+                if (uzTranslation != null) {
+                  regionName = uzTranslation['name'] ?? 'Unknown';
                 } else if (translations.isNotEmpty) {
                   // Fallback to first available translation
                   regionName = translations[0]['name'] ?? 'Unknown';
@@ -1056,19 +1070,21 @@ class HomeController extends GetxController {
           
           print('✅ [Cities] Loaded ${cities.length} regions as cities');
           
-          // Sort cities - Tashkent/Toshkent first, then Samarkand
+          // Sort cities - Almaty first, then Astana, then Shymkent
           cities.sort((a, b) {
             final aName = a.name.toLowerCase();
             final bName = b.name.toLowerCase();
-            
-            if (aName.contains('tashkent') || aName.contains('toshkent') || aName.contains('ташкент')) return -1;
-            if (bName.contains('tashkent') || bName.contains('toshkent') || bName.contains('ташкент')) return 1;
-            if (aName.contains('samarkand') || aName.contains('samarqand') || aName.contains('самарканд')) return -1;
-            if (bName.contains('samarkand') || bName.contains('samarqand') || bName.contains('самарканд')) return 1;
+
+            if (aName.contains('almaty') || aName.contains('алматы')) return -1;
+            if (bName.contains('almaty') || bName.contains('алматы')) return 1;
+            if (aName.contains('astana') || aName.contains('астана')) return -1;
+            if (bName.contains('astana') || bName.contains('астана')) return 1;
+            if (aName.contains('shymkent') || aName.contains('шымкент')) return -1;
+            if (bName.contains('shymkent') || bName.contains('шымкент')) return 1;
             return a.name.compareTo(b.name);
           });
-          
-          // Set default city to first (should be Tashkent after sorting)
+
+          // Set default city to first (should be Almaty after sorting)
           if (cities.isNotEmpty) {
             selectedCity.value = cities.first;
             selectedLocation.value = cities.first.name;
@@ -1092,9 +1108,39 @@ class HomeController extends GetxController {
   
   
   void _loadFallbackCities() {
-    print('🔄 [Cities] Loading fallback Uzbek cities');
+    print('🔄 [Cities] Loading fallback Kazakhstan cities');
     // Using city names as IDs for better backend compatibility
     cities.value = [
+      CityModel(id: 'Almaty', name: 'Алматы'),
+      CityModel(id: 'Astana', name: 'Астана'),
+      CityModel(id: 'Shymkent', name: 'Шымкент'),
+      CityModel(id: 'Karaganda', name: 'Караганда'),
+      CityModel(id: 'Aktobe', name: 'Актобе'),
+      CityModel(id: 'Taraz', name: 'Тараз'),
+      CityModel(id: 'Pavlodar', name: 'Павлодар'),
+      CityModel(id: 'Ust-Kamenogorsk', name: 'Усть-Каменогорск'),
+      CityModel(id: 'Semey', name: 'Семей'),
+      CityModel(id: 'Atyrau', name: 'Атырау'),
+      CityModel(id: 'Kostanay', name: 'Костанай'),
+      CityModel(id: 'Kyzylorda', name: 'Кызылорда'),
+      CityModel(id: 'Oral', name: 'Уральск'),
+      CityModel(id: 'Petropavlovsk', name: 'Петропавловск'),
+      CityModel(id: 'Aktau', name: 'Актау'),
+      CityModel(id: 'Temirtau', name: 'Темиртау'),
+      CityModel(id: 'Turkestan', name: 'Туркестан'),
+    ];
+
+    // Set default
+    if (cities.isNotEmpty) {
+      selectedCity.value = cities.first;
+      selectedLocation.value = cities.first.name;
+      selectedLocationId.value = cities.first.id;
+    }
+  }
+
+  // Fallback Uzbekistan cities (kept for future use)
+  List<CityModel> _getUzbekistanFallbackCities() {
+    return [
       CityModel(id: 'Toshkent', name: 'Toshkent'),
       CityModel(id: 'Samarqand', name: 'Samarqand'),
       CityModel(id: 'Buxoro', name: 'Buxoro'),
@@ -1111,13 +1157,6 @@ class HomeController extends GetxController {
       CityModel(id: 'Urganch', name: 'Urganch'),
       CityModel(id: 'Qo\'qon', name: 'Qo\'qon'),
     ];
-    
-    // Set default
-    if (cities.isNotEmpty) {
-      selectedCity.value = cities.first;
-      selectedLocation.value = cities.first.name;
-      selectedLocationId.value = cities.first.id;
-    }
   }
   
   final List<String> serviceImages = [

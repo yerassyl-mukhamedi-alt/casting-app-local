@@ -953,7 +953,7 @@ class ServiceDetailScreen extends StatelessWidget {
           } else if (key == 'appearanceType' && appearanceMap.containsKey(value)) {
             displayValue = appearanceMap[value]!;
           } else if (key == 'shiftPrice' || key == 'costPerShift') {
-            displayValue = '${value} сум/смена';
+            displayValue = '${value} тенге/смена';
           } else if (key == 'height') {
             displayValue = '${value} см';
           } else if (key == 'weight') {

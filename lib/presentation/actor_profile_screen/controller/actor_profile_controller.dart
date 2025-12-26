@@ -19,11 +19,11 @@ class ActorProfileController extends GetxController {
     actorProfileModel.value = ActorProfileModel(
       name: 'Пример Примеров'.obs,
       rating: '3.4'.obs,
-      price: 'от 1 000 000 UZS/Смена'.obs,
+      price: 'от 1 000 000 тенге/смена'.obs,
       instagramHandle: 'primer.actor'.obs,
       socialHandle: 'primer.actor'.obs,
       bio:
-          'Я профессиональный актер с 6-летним опытом в кино и рекламе.\nСнимался в более чем 20 проектах.\nРаботал с крупными студиями в Узбекистане и Казахстане. Доступ...'
+          'Я профессиональный актер с 6-летним опытом в кино и рекламе.\nСнимался в более чем 20 проектах.\nРаботал с крупными студиями в Казахстане. Доступ...'
               .obs,
       skills:
           'Эмоциональная игра\nСценическая речь\nВладение английским и русским\nТанец, бой, верховая езда'
@@ -63,8 +63,8 @@ class ActorProfileController extends GetxController {
     recommendations.value = [
       RecommendationItemModel(
         title: 'RODE Lavalier GO'.obs,
-        price: 'от 120 000 UZS'.obs,
-        company: 'SoundRental UZ'.obs,
+        price: 'от 120 000 тенге'.obs,
+        company: 'SoundRental KZ'.obs,
         rating: '3.4'.obs,
         reviewCount: '( 11.3K Reviews )'.obs,
         imagePath: ImageConstant.imgImagePlaceholder17.obs,
@@ -72,7 +72,7 @@ class ActorProfileController extends GetxController {
       ),
       RecommendationItemModel(
         title: 'SmokeMaster 90'.obs,
-        price: 'от 250 000 UZS'.obs,
+        price: 'от 250 000 тенге'.obs,
         company: 'FX Lab Studio'.obs,
         rating: '3.4'.obs,
         reviewCount: '( 11.3K Reviews )'.obs,
@@ -81,8 +81,8 @@ class ActorProfileController extends GetxController {
       ),
       RecommendationItemModel(
         title: 'Фотограф'.obs,
-        price: 'от 450 000 UZS'.obs,
-        company: 'UZ MEDIA'.obs,
+        price: 'от 450 000 тенге'.obs,
+        company: 'KZ MEDIA'.obs,
         rating: '3.4'.obs,
         reviewCount: '( 11.3K Reviews )'.obs,
         imagePath: ImageConstant.imgImagePlaceholder19.obs,
@@ -90,8 +90,8 @@ class ActorProfileController extends GetxController {
       ),
       RecommendationItemModel(
         title: 'Актер массовки'.obs,
-        price: 'от 80 000 UZS'.obs,
-        company: 'CASTING UZ'.obs,
+        price: 'от 80 000 тенге'.obs,
+        company: 'CASTING KZ'.obs,
         rating: '3.4'.obs,
         reviewCount: '( 11.3K Reviews )'.obs,
         imagePath: ImageConstant.imgImagePlaceholder20.obs,

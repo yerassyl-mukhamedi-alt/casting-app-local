@@ -6,7 +6,7 @@ class LocalizationService extends GetxService {
   final GetStorage _storage = GetStorage();
   
   // Current language code (ru, uz, en)
-  RxString currentLanguage = 'uz'.obs;
+  RxString currentLanguage = 'ru'.obs;
   
   // Language mappings
   final Map<String, String> languageNames = {
@@ -33,7 +33,7 @@ class LocalizationService extends GetxService {
   }
   
   void _loadLanguage() {
-    final savedLanguage = _storage.read(_languageKey) ?? 'uz';
+    final savedLanguage = _storage.read(_languageKey) ?? 'ru';
     currentLanguage.value = savedLanguage;
   }
   
@@ -373,7 +373,7 @@ class LocalizationService extends GetxService {
       'promotion_failed': 'Failed to promote service',
       'promotion_error': 'Error promoting service',
       'no_tariffs_available': 'No tariffs available',
-      'currency': 'сум',
+      'currency': 'тенге',
       'days': 'days',
       'lifts': 'lifts',
       'bonus_days': 'bonus days',

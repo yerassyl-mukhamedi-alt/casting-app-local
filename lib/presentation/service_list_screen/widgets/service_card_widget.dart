@@ -8,12 +8,16 @@ class ServiceCardWidget extends StatelessWidget {
   final ServiceCardModel service;
   final VoidCallback? onCardTap;
   final VoidCallback? onFavoriteTap;
+  final VoidCallback? onPromoteTap;
+  final bool showPromoteButton;
 
   ServiceCardWidget({
     Key? key,
     required this.service,
     this.onCardTap,
     this.onFavoriteTap,
+    this.onPromoteTap,
+    this.showPromoteButton = false,
   }) : super(key: key);
 
   @override
@@ -136,6 +140,29 @@ class ServiceCardWidget extends StatelessWidget {
                       ),
                     ],
                   ),
+                  // Promote button for My Services
+                  if (showPromoteButton) ...[
+                    SizedBox(height: 8.h),
+                    GestureDetector(
+                      onTap: onPromoteTap,
+                      child: Container(
+                        width: double.infinity,
+                        padding: EdgeInsets.symmetric(vertical: 8.h),
+                        decoration: BoxDecoration(
+                          color: appTheme.colorFF8080,
+                          borderRadius: BorderRadius.circular(8.h),
+                        ),
+                        child: Center(
+                          child: Text(
+                            'Продвигать',
+                            style: TextStyleHelper.instance.body12Bold.copyWith(
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

@@ -57,39 +57,39 @@ class CategoryDetailController extends GetxController {
     try {
       isLoadingCities.value = true;
       
-      // Fetch regions with country=UZ filter
-      final result = await apiClient.getRegions(country: 'UZ');
-      
+      // Fetch regions with country=KZ filter
+      final result = await apiClient.getRegions(country: 'KZ');
+
       if (result['success'] == true && result['data'] != null) {
         final dynamic responseData = result['data'];
         List<dynamic> regionsData = [];
-        
+
         if (responseData is Map && responseData['data'] != null) {
           regionsData = responseData['data'] as List;
         } else if (responseData is List) {
           regionsData = responseData;
         }
-        
+
         if (regionsData.isNotEmpty) {
           // Convert regions to CityModel list
           cities.value = regionsData.map((region) {
             String regionName = 'Unknown';
-            
+
             if (region['translations'] != null && region['translations'] is List) {
               final translations = region['translations'] as List;
-              
-              // Try to find Uzbek translation first
-              final uzTranslation = translations.firstWhere(
-                (t) => t['language'] == 'uz',
+
+              // Try to find Russian translation first
+              final ruTranslation = translations.firstWhere(
+                (t) => t['language'] == 'ru',
                 orElse: () => null,
               );
-              
-              if (uzTranslation != null) {
-                regionName = uzTranslation['name'] ?? 'Unknown';
+
+              if (ruTranslation != null) {
+                regionName = ruTranslation['name'] ?? 'Unknown';
               } else {
-                // Fallback to Russian or first available
-                final ruTranslation = translations.firstWhere(
-                  (t) => t['language'] == 'ru',
+                // Fallback to Uzbek or first available
+                final uzTranslation = translations.firstWhere(
+                  (t) => t['language'] == 'uz',
                   orElse: () => translations.isNotEmpty ? translations[0] : null,
                 );
                 if (ruTranslation != null) {
@@ -104,15 +104,17 @@ class CategoryDetailController extends GetxController {
             );
           }).toList();
           
-          // Sort cities - Tashkent first, then Samarkand
+          // Sort cities - Almaty first, then Astana, then Shymkent
           cities.sort((a, b) {
             final aName = a.name.toLowerCase();
             final bName = b.name.toLowerCase();
-            
-            if (aName.contains('tashkent') || aName.contains('toshkent')) return -1;
-            if (bName.contains('tashkent') || bName.contains('toshkent')) return 1;
-            if (aName.contains('samarkand') || aName.contains('samarqand')) return -1;
-            if (bName.contains('samarkand') || bName.contains('samarqand')) return 1;
+
+            if (aName.contains('almaty') || aName.contains('алматы')) return -1;
+            if (bName.contains('almaty') || bName.contains('алматы')) return 1;
+            if (aName.contains('astana') || aName.contains('астана')) return -1;
+            if (bName.contains('astana') || bName.contains('астана')) return 1;
+            if (aName.contains('shymkent') || aName.contains('шымкент')) return -1;
+            if (bName.contains('shymkent') || bName.contains('шымкент')) return 1;
             return a.name.compareTo(b.name);
           });
           

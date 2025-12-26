@@ -167,7 +167,7 @@ class ActorProfileScreen extends GetWidget<ActorProfileController> {
           ),
           SizedBox(height: 16.h),
           Text(
-            'от 1 000 000 UZS/Смена',
+            'от 1 000 000 тенге/смена',
             style: TextStyleHelper.instance.title20Medium,
           ),
           SizedBox(height: 16.h),

@@ -85,7 +85,7 @@ class FavoriteServiceCardWidget extends StatelessWidget {
                   ),
                   SizedBox(height: 4.h),
                   Text(
-                    '${_formatPrice(service.price ?? 0)} сум',
+                    '${_formatPrice(service.price ?? 0)} тенге',
                     style: TextStyleHelper.instance.body12Bold
                         .copyWith(color: appTheme.colorFFFF6B, height: 1.25),
                   ),

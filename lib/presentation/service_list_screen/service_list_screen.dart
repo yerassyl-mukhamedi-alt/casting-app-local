@@ -4,6 +4,7 @@ import '../../core/app_export.dart';
 import '../../core/localization/localization_service.dart';
 import '../../widgets/custom_image_view.dart';
 import '../../widgets/common_bottom_navigation.dart';
+import '../../widgets/dialogs/promotion_dialog.dart';
 import './controller/service_list_controller.dart';
 import './widgets/service_card_widget.dart';
 
@@ -11,6 +12,21 @@ class ServiceListScreen extends StatelessWidget {
   ServiceListScreen({Key? key}) : super(key: key);
 
   final ServiceListController controller = Get.put(ServiceListController());
+
+  void _showPromotionDialog(BuildContext context, String serviceId) {
+    showDialog(
+      context: context,
+      builder: (context) => PromotionDialog(
+        serviceId: serviceId,
+        onComplete: (promoted) {
+          if (promoted) {
+            // Refresh the services list after successful promotion
+            controller.fetchServices();
+          }
+        },
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -258,18 +274,22 @@ class ServiceListScreen extends StatelessWidget {
                     SliverGrid(
                       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: 2,
-                        childAspectRatio: 0.5,
+                        // Smaller aspect ratio for my services to fit promote button
+                        childAspectRatio: controller.isMyServicesMode ? 0.45 : 0.5,
                         crossAxisSpacing: 12.h,
                         mainAxisSpacing: 16.h,
                       ),
                       delegate: SliverChildBuilderDelegate(
                         (context, index) {
+                          final service = controller.services[index];
                           return ServiceCardWidget(
-                            service: controller.services[index],
-                            onCardTap: () => controller
-                                .onServiceCardTap(controller.services[index]),
-                            onFavoriteTap: () => controller
-                                .onFavoriteTap(controller.services[index]),
+                            service: service,
+                            onCardTap: () => controller.onServiceCardTap(service),
+                            onFavoriteTap: () => controller.onFavoriteTap(service),
+                            showPromoteButton: controller.isMyServicesMode,
+                            onPromoteTap: controller.isMyServicesMode
+                                ? () => _showPromotionDialog(context, service.id?.value ?? '')
+                                : null,
                           );
                         },
                         childCount: controller.services.length,
